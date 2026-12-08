@@ -8,7 +8,8 @@ authors = [ "Michael Baykov <manpacket@gmail.com>" ]
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/earthlings-dev/bpaf"
-rust-version = "1.98"
+rust-version = "1.100"
+publish = false
 
 [workspace]
 members =  [
@@ -18,34 +19,35 @@ members =  [
     "./docs2",
     "./comptester",
     "./documentation",
-    "./legacy",
+    "./legacy", "stask",
 ]
 resolver = "3"
 
 [workspace.dependencies]
 # Repo crates
-bpaf = { path = "./",  version = "0.10.0", default-features = false }
-bpaf_derive = { path = "./bpaf_derive", version = "0.10.0" }
-bpaf_cauwugo = { path = "./bpaf_cauwugo", version = "0.10.0" }
-comptester = { path = "./comptester", version = "0.10.0" }
-documentation = { path = "./documentation", version = "0.10.0" }
-docs2 = { path = "./docs2", version = "0.10.0" }
+bpaf = { version = "0.10.0", default-features = false, path = "." }
+bpaf_derive = { path = "bpaf_derive", version = "0.10.0" }
+bpaf_cauwugo = { path = "bpaf_cauwugo", version = "0.10.0" }
+comptester = { path = "comptester", version = "0.10.0" }
+documentation = { path = "documentation", version = "0.10.0" }
+docs2 = { path = "docs2", version = "0.10.0" }
 
 # External dependencies
-syn = { version = "3.0.6", default-features = false }
-cargo_metadata = "0.23.1"
-trybuild = {  version = "1.0", path = "../strict-trybuild" }
+syn = { version = "3", default-features = false, features = ["full", "visit"] }
+cargo_metadata = "0.23"
+trybuild = { version = "1.0", branch = "strict", git = "https://github.com/strict-rs/strict-trybuild.git"}
 once_cell = "1.21.4"
-proc-macro2 = "1.0.107"
+proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1.0.47"
 darling = "0.24"
 pretty_assertions = "1.4"
-vt100 = "0.16"
+vt100 = "0.18"
 ptyprocess = "0.5.0"
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 shell-words = "1.1.1"
 owo-colors = { version = "4.4", default-features = false }
 supports-color = { version = "3.0" }
+template-stask = { version = "0.5.1", git = "https://github.com/earthlings-dev/template-rs.git", branch = "main"}
 
 [workspace.metadata.cauwugo]
 bpaf = true
@@ -106,11 +108,9 @@ unstable-docs = ["derive", "extradocs", "autocomplete", "batteries", "docgen"]
 [patch]
 
 [patch."https://github.com/earthlings-dev/strict-standard-rs.git"]
-"strict-standard" = {  version = "0.1.0", path = "../strict-standard-rs/crates/strict-standard" }
 [patch."https://github.com/strict-rs/strict-thiserror.git"]
-"thiserror" = {  version = "2.1.0", path = "../strict-thiserror" }
 [patch."https://github.com/strict-rs/strict-trybuild.git"]
-"trybuild" = {  version = "1.0.117", path = "../strict-trybuild" }
 [patch.crates-io]
-"thiserror" = {  version = "2.1.0", path = "../strict-thiserror" }
-"trybuild" = {  version = "1.0.117", path = "../strict-trybuild" }
+"thiserror" = {  version = "2.1.0", git = "https://github.com/strict-rs/strict-thiserror.git", branch = "strict" }
+"trybuild" = {  version = "1.0.117", git = "https://github.com/strict-rs/strict-trybuild.git", branch = "strict" }
+proc-macro2 = { version = "1.0.107", git = "https://github.com/strict-rs/strict-proc-macro.git", branch = "master" }
