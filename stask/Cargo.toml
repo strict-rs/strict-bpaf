@@ -21,3 +21,6 @@ path = "src/main.rs"
 
 [dependencies]
 template-stask.workspace = true
+
+[lints]
+workspace = true
