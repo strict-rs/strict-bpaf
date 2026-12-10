@@ -1,32 +1,29 @@
 
 ```no_run
+pub fn options() -> OptionParser<u64> {
+  // result is in meters
+  let miles = long("distance")
+    .help("distance in miles")
+    .argument::<u64>("MILES")
+    .map(|miles| miles.saturating_mul(1609));
 
-pub fn options() -> OptionParser<f64> {
-    let miles = long("distance")
-        .help("distance in miles")
-        .argument::<f64>("MILES")
-        .map(|d| d * 1.609344);
+  let km = long("distance")
+    .help("distance in km")
+    .argument::<u64>("KM")
+    .map(|km| km.saturating_mul(1000));
 
-    let km = long("distance")
-        .help("distance in km")
-        .argument::<f64>("KM");
+  // suppose this is reading from config fule
+  let use_metric = true;
 
-    // suppose this is reading from config fule
-    let use_metric = true;
+  // without use of `boxed` here branches have different types so it won't typecheck
+  // boxed make it so branches have the same type as long as they return the same type
+  let distance = if use_metric { km.boxed() } else { miles.boxed() };
 
-    // without use of `boxed` here branches have different types so it won't typecheck
-    // boxed make it so branches have the same type as long as they return the same type
-    let distance = if use_metric {
-        km.boxed()
-    } else {
-        miles.boxed()
-    };
-
-    distance.to_options()
+  distance.to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -67,7 +64,7 @@ and only one parser will produce a result
 
 <div class='bpaf-doc'>
 $ app --distance 10<br>
-10.0
+10000
 </div>
 
 </details>

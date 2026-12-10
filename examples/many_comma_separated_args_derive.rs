@@ -1,31 +1,29 @@
-/// To parse comma separated values it's easier to treat them as strings
-use bpaf::*;
-use std::{num::ParseIntError, str::FromStr};
+//! To parse comma separated values it's easier to treat them as strings
 
-fn split_and_parse(s: String) -> Result<Vec<u16>, ParseIntError> {
-    s.split(',')
-        .map(u16::from_str)
-        .collect::<Result<Vec<_>, _>>()
-}
+use std::io;
+use std::io::Write as _;
+use std::process::ExitCode;
+use std::str::FromStr as _;
 
-fn flatten_vec(vv: Vec<Vec<u16>>) -> Vec<u16> {
-    vv.into_iter().flatten().collect()
-}
+use bpaf::Bpaf;
+use bpaf::Parser as _;
 
 #[derive(Debug, Clone, Bpaf)]
-#[allow(dead_code)]
+/// Program that listens on several ports
 struct Opts {
-    #[bpaf(
-        long,
-        argument::<String>("PORTS"),
-        parse(split_and_parse),
-        many,
-        map(flatten_vec)
-    )]
-    /// Comma separated list of ports
-    ports: Vec<u16>,
+  #[bpaf(
+    long,
+    argument::<String>("PORTS"),
+    parse(|list| list.split(',').map(u16::from_str).collect::<Result<Vec<_>, _>>()),
+    many,
+    map(|nested| nested.into_iter().flatten().collect())
+  )]
+  /// Comma separated list of ports
+  ports: Vec<u16>,
 }
 
-fn main() {
-    println!("{:?}", opts().to_options().run());
+fn main() -> ExitCode {
+  opts()
+    .to_options()
+    .run_with(|parsed| parsed.ports.iter().try_for_each(|port| writeln!(io::stdout(), "port: {port}")))
 }

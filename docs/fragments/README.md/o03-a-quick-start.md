@@ -11,6 +11,8 @@ Use either derive or combinatoric API and try running it
 <details><summary>Combinatoric example</summary>
 
 ```rust
+use std::process::ExitCode;
+
 use bpaf::*;
 
 #[derive(Debug, Clone)]
@@ -23,8 +25,8 @@ pub fn options() -> OptionParser<Options> {
     construct!(Options { message }).to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> ExitCode {
+    options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -32,6 +34,8 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```rust
+use std::process::ExitCode;
+
 use bpaf::*;
 
 #[derive(Debug, Clone, Bpaf)]
@@ -42,8 +46,8 @@ pub struct Options {
     message: String,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> ExitCode {
+    options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

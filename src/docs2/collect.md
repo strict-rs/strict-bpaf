@@ -3,23 +3,24 @@
 ```no_run
 use std::collections::BTreeSet;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    argument: BTreeSet<u32>,
-    switches: BTreeSet<bool>,
+  argument: BTreeSet<u32>,
+  switches: BTreeSet<bool>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let argument = long("argument")
-        .help("important argument")
-        .argument("ARG")
-        .collect();
-    let switches = long("switch").help("some switch").switch().collect();
-    construct!(Options { argument, switches }).to_options()
+  let argument = long("argument").help("important argument").argument("ARG").collect();
+  let switches = long("switch").help("some switch").switch().collect();
+  construct!(Options {
+    argument,
+    switches
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -29,19 +30,19 @@ fn main() {
 ```no_run
 use std::collections::BTreeSet;
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// important argument
-    #[bpaf(argument::<u32>("ARG"), collect)]
-    argument: BTreeSet<u32>,
-    /// some switch
-    #[bpaf(long("switch"), switch, collect)]
-    switches: BTreeSet<bool>,
+  /// important argument
+  #[bpaf(argument::<u32>("ARG"), collect)]
+  argument: BTreeSet<u32>,
+  /// some switch
+  #[bpaf(long("switch"), switch, collect)]
+  switches: BTreeSet<bool>,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -88,7 +89,7 @@ Options { argument: {10, 20}, switches: {false} }
 
 If there's no matching parameters - it would produce an empty set. Note, in case of
 [`switch`](crate::Cx::switch) parser or other parsers that can succeed without consuming anything
-it would capture that value so `many` captures the first one of those.
+it would capture that value so `collect` captures the first one of those.
 You can use [`req_flag`](crate::Cx::req_flag) to avoid that.
 
 
@@ -98,7 +99,7 @@ Options { argument: {}, switches: {false} }
 </div>
 
 
-For parsers that can succeed without consuming anything such as `flag` or `switch` - `many`
+For parsers that can succeed without consuming anything such as `flag` or `switch` - `collect`
 only collects values as long as they produce something
 
 

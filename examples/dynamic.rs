@@ -1,83 +1,75 @@
 //! You can construct parser at runtime without having a concrete type too
 
-use bpaf::*;
+use std::io;
+use std::io::Write as _;
+use std::process::ExitCode;
 
+use bpaf::Parser;
+use bpaf::construct;
+use bpaf::long;
+use bpaf::pure;
+
+/// Value with a type known only at runtime
 #[derive(Debug, Clone)]
 enum Value {
-    Bool(bool),
-    Number(usize),
-    String(String),
+  /// Comes from a switch
+  Bool(bool),
+  /// Comes from an argument
+  Number(usize),
+  /// Comes from an argument as is
+  String(String),
 }
 
-fn number(name: &'static str) -> impl Parser<(String, Value)> {
-    let label = name.to_string();
-    long(name)
-        .argument::<usize>("NUM")
-        .map(move |n| (label.clone(), Value::Number(n)))
-}
-
-fn bool(name: &'static str) -> impl Parser<(String, Value)> {
-    let label = name.to_string();
-    long(name)
-        .switch()
-        .map(move |n| (label.clone(), Value::Bool(n)))
-}
-
-fn string(name: &'static str) -> impl Parser<(String, Value)> {
-    let label = name.to_string();
-    long(name)
-        .help("this can use a help message")
-        .argument::<String>("NUM")
-        .map(move |n| (label.clone(), Value::String(n)))
-}
-
-fn cons<T>(acc: Box<dyn Parser<Vec<T>>>, cur: Box<dyn Parser<T>>) -> Box<dyn Parser<Vec<T>>>
-where
-    T: 'static,
-{
-    construct!(acc, cur)
-        .map(|(mut acc, cur)| {
-            acc.push(cur);
-            acc
-        })
-        .boxed()
-}
-
+/// Type of a value
+#[derive(Debug, Clone, Copy)]
 enum Ty {
-    Bool,
-    Number,
-    String,
+  /// Switch
+  Bool,
+  /// Argument with a number
+  Number,
+  /// Argument with any text
+  String,
 }
 
-fn print_value(name: &str, value: Value) {
-    match value {
-        Value::Bool(value) => println!("{name}: bool={value}"),
-        Value::Number(value) => println!("{name}: number={value}"),
-        Value::String(value) => println!("{name}: string={value}"),
-    }
+/// Make a parser for a value of a given type
+#[allow(
+  clippy::single_call_fn,
+  reason = "every type of a value needs its own parser, `main` only combines the results"
+)]
+fn typed(name: &'static str, ty: Ty) -> Box<dyn Parser<(&'static str, Value)>> {
+  match ty {
+    Ty::Bool => long(name).switch().map(move |enabled| (name, Value::Bool(enabled))).boxed(),
+    Ty::Number => long(name)
+      .argument::<usize>("NUM")
+      .map(move |number| (name, Value::Number(number)))
+      .boxed(),
+    Ty::String => long(name)
+      .help("this can use a help message")
+      .argument::<String>("NUM")
+      .map(move |text| (name, Value::String(text)))
+      .boxed(),
+  }
 }
 
-fn main() {
-    let items = &[
-        ("banana", Ty::Bool),
-        ("width", Ty::Number),
-        ("name", Ty::String),
-    ];
+fn main() -> ExitCode {
+  let fields = [("banana", Ty::Bool), ("width", Ty::Number), ("name", Ty::String)];
 
-    let mut parser = pure(Vec::<(String, Value)>::new()).boxed();
-    for (name, ty) in items {
-        parser = cons(
-            parser,
-            match ty {
-                Ty::Bool => bool(name).boxed(),
-                Ty::Number => number(name).boxed(),
-                Ty::String => string(name).boxed(),
-            },
-        )
-    }
+  let mut parser = pure(Vec::new()).boxed();
+  for (name, ty) in fields {
+    let next = typed(name, ty);
+    parser = construct!(parser, next)
+      .map(|(mut parsed, field)| {
+        parsed.push(field);
+        parsed
+      })
+      .boxed();
+  }
 
-    let options = parser.run();
-    for (name, value) in options {
-        print_value(&name, value);
-    }
+  parser.to_options().run_with(|options| {
+    options.into_iter().try_for_each(|(name, typed_value)| match typed_value {
+      Value::Bool(enabled) => writeln!(io::stdout(), "{name}: bool={enabled}"),
+      Value::Number(number) => writeln!(io::stdout(), "{name}: number={number}"),
+      Value::String(text) => writeln!(io::stdout(), "{name}: string={text}"),
+    })
+  })
 }

@@ -52,16 +52,16 @@ The rename drops the `Parse` prefix and the name moves *inside* `Cx<…>` (e.g. 
 
 The rest follow the same drop-the-`Parse` pattern (`Hide`, `Last`, `Usage`, `GroupHelp`, `WithGroupHelp`, `Adjacent`); the full set is re-exported from `bpaf::parsers`.
 
-### 2. `NamedArg` (temporary alias)
+### 2. `NamedArg` is removed
 
-`NamedArg` still exists as a `#[deprecated]` alias for `Cx<Named>`, so existing references compile with a warning for this one release. Update them:
+`NamedArg` is now spelled `Cx<Named>`:
 
 ```rust
 // before                       // after
 fn name() -> NamedArg { ... }   fn name() -> Cx<Named> { ... }
 ```
 
-`OptionParser::help_parser`, `OptionParser::version_parser`, and `batteries::toggle_flag` now take `Cx<Named>` (the alias still coerces, but update before it's removed in a later release).
+`OptionParser::help_parser`, `OptionParser::version_parser`, and `batteries::toggle_flag` take `Cx<Named>` too.
 
 ### 3. `many` / `some` / `collect` merged into `Many`
 
@@ -74,12 +74,80 @@ fn name() -> NamedArg { ... }   fn name() -> Cx<Named> { ... }
 
 `req_flag` now returns the concrete `Cx<Flag<T>>` instead of an opaque `impl Parser<T>` — strictly more capable (you can name it). The only break is if you annotated its result as `impl Parser<T>`; drop that and let it be `Cx<Flag<T>>`, or call `.boxed()`.
 
+### 5. `run` returns instead of exiting
+
+`bpaf` no longer exits the process, prints on its own terms or panics. The new `OptionParser::run_with` calls your program with the parsed value and gives `main` the exit code to return:
+
+```rust
+// before
+fn main() {
+    let opts = options().run();
+    ...
+}
+
+// after
+fn main() -> ExitCode {
+    options().run_with(|opts| {
+        ...
+    })
+}
+```
+
+The closure can return everything `main` can: `()`, an `ExitCode`, or a `Result`. It doesn't run when `bpaf` prints a help, completion, or error message instead.
+
+`OptionParser::run` and `Parser::run` still print those messages, then return `Err(RunFailure)`. Use them when the program needs the value outside of a closure, for example in an `async` function, or inspects the failure:
+
+```rust
+fn main() -> ExitCode {
+    let opts = match options().run() {
+        Ok(opts) => opts,
+        Err(failure) => return failure.exit_code(),
+    };
+    ...
+    ExitCode::SUCCESS
+}
+```
+
+`RunFailure` keeps the `ParseFailure` and the result of writing it. Its exit code is a success only for help and completion the user actually got to see.
+
+### 6. Failures are values
+
+| before | after |
+|---|---|
+| `failure.unwrap_stdout()` / `unwrap_stderr()`, panic on the other variant | `into_stdout()` / `into_stderr()` return `Result<String, ParseFailure>` and give the failure back |
+| `failure.print_message(width)` | same call, returns `io::Result<()>` |
+| `options.check_invariants(true)`, panics | `options.check_invariants()` returns `Result<(), InvariantViolation>` with the misplaced item |
+| `--bpaf-complete-style-*` prints and exits inside `run_inner` | `run_inner` returns `ParseFailure::Completion` with the script |
+| unknown completion revision exits inside `run_inner` | `ParseFailure::Stderr` in debug builds, empty `ParseFailure::Completion` in release |
+| `adjacent` without any items, or `--help` with misplaced positional items, panics | `ParseFailure::Stderr` with the same "usage BUG" text |
+
+Without the `autocomplete` feature a word such as `-abc` that can be read in two ways used to be dropped along with everything after it. It is now the same error as with the feature enabled.
+
+### 7. Deprecated names are gone
+
+| removed | use instead |
+|---|---|
+| `OptionParser::try_run` | `run`, or `run_inner(Args::current_args())` to print messages yourself |
+| `ParseFailure::print_mesage` | `print_message` |
+| `a.or_else(b)` | `construct!([a, b])` |
+| `command("name", options)` | `options.command("name")` |
+
+### 8. Shell completion and manual page sections
+
+| before | after |
+|---|---|
+| `ShellComp::Raw { bash, zsh, fish, elvish }` | `ShellComp::Raw(&SCRIPTS)`, where `SCRIPTS` is a `static RawShellComp { bash, zsh, fish, elvish }` |
+| `parser.complete_shell(ShellComp::File { .. })` | `parser.complete_shell(&ShellComp::File { .. })`, in `#[bpaf(complete_shell(..))]` too |
+| `options.render_manpage("app", Section::General, ..)` | `options.render_manpage("app", &Section::General, ..)` |
+
+Users of fish and elvish need to generate completion files for your program again. These shells now run `RawShellComp` code and respect file masks, `ShellComp::Dir` and `ShellComp::Nothing`, which takes a new version of the file. Files for bash and zsh stay the same. An empty string in `RawShellComp` suggests nothing in that shell, fish used to list all the files.
+
 ## What does NOT change
 
 - Every fluent chain, method name, and arity — `short('v').long("verbose").help("…").switch()` is identical.
 - The whole derive API (`#[derive(Bpaf)]`, every `#[bpaf(...)]` attribute).
-- `construct!`, `choice` / `choice_with`, `.to_options()`, `.run()` / `.run_inner()`, `.boxed()`.
-- `OptionParser<T>` and everything after `.to_options()`.
+- `construct!`, `choice` / `choice_with`, `.to_options()`, `.run_inner()`, `.boxed()`.
+- `OptionParser<T>` and its other methods.
 
 ## New in 0.10 (optional)
 

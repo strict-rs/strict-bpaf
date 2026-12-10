@@ -1,23 +1,26 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    verbosity: usize,
+  verbosity: usize,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let verbosity = short('v')
-        .long("verbose")
-        .help("Increase the verbosity level")
-        .req_flag(())
-        .count();
+  let verbosity = short('v')
+    .long("verbose")
+    .help("Increase the verbosity level")
+    .req_flag(())
+    .count();
 
-    construct!(Options { verbosity }).to_options()
+  construct!(Options {
+    verbosity
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -25,16 +28,16 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// Increase the verbosity level
-    #[bpaf(short('v'), long("verbose"), req_flag(()), count)]
-    verbosity: usize,
+  /// Increase the verbosity level
+  #[bpaf(short('v'), long("verbose"), req_flag(()), count)]
+  verbosity: usize,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

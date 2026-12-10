@@ -1,25 +1,26 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    turbo: bool,
-    rest: Vec<OsString>,
+  turbo: bool,
+  rest:  Vec<OsString>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let turbo = short('t')
-        .long("turbo")
-        .help("Engage the turbo mode")
-        .switch();
-    let rest = any::<OsString, _, _>("REST", |x| (x != "--help").then_some(x))
-        .help("app will pass anything unused to a child process")
-        .many();
-    construct!(Options { turbo, rest }).to_options()
+  let turbo = short('t').long("turbo").help("Engage the turbo mode").switch();
+  let rest = any::<OsString, _, _>("REST", |word| (word != "--help").then_some(word))
+    .help("app will pass anything unused to a child process")
+    .many();
+  construct!(Options {
+    turbo,
+    rest
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -27,27 +28,19 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(short, long)]
-    /// Engage the turbo mode
-    turbo: bool,
-    #[bpaf(any("REST", not_help), many)]
-    /// app will pass anything unused to a child process
-    rest: Vec<OsString>,
+  #[bpaf(short, long)]
+  /// Engage the turbo mode
+  turbo: bool,
+  #[bpaf(any("REST", |word: OsString| (word != "--help").then_some(word)), many)]
+  /// app will pass anything unused to a child process
+  rest:  Vec<OsString>,
 }
 
-fn not_help(s: OsString) -> Option<OsString> {
-    if s == "--help" {
-        None
-    } else {
-        Some(s)
-    }
-}
-
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

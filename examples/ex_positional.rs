@@ -1,21 +1,33 @@
 //! Non derive version for positional arguments
-use bpaf::*;
-use std::path::PathBuf;
 
-#[allow(dead_code)]
+use std::io;
+use std::io::Write as _;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use bpaf::Parser as _;
+use bpaf::construct;
+use bpaf::long;
+use bpaf::positional;
+
+/// Files with a number
 #[derive(Debug, Clone)]
 struct Options {
-    value: u32,
-    files: Vec<PathBuf>,
+  /// Comes from a named argument
+  mystery: u32,
+  /// Positional arguments
+  files:   Vec<PathBuf>,
 }
 
-fn main() {
-    let value = long("value")
-        .help("Mysterious value")
-        .argument::<u32>("VAL")
-        .fallback(42);
-    let files = positional::<PathBuf>("FILE").many();
-    let opts = construct!(Options { value, files }).to_options().run();
+fn main() -> ExitCode {
+  let mystery = long("value").help("Mysterious value").argument::<u32>("VAL").fallback(42);
+  let files = positional::<PathBuf>("FILE").many();
+  let parser = construct!(Options {
+    mystery,
+    files
+  });
 
-    println!("{:#?}", opts);
+  parser
+    .to_options()
+    .run_with(|opts| writeln!(io::stdout(), "value: {}, files: {}", opts.mystery, opts.files.len()))
 }

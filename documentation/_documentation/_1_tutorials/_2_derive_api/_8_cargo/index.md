@@ -6,6 +6,8 @@ with `cargo run` from the repository, running it by `cargo-asm` name or with `ca
 
 ```no_run
 # use bpaf::*;
+use std::process::ExitCode;
+
 #[derive(Debug, Clone, Bpaf)]
 #[bpaf(options("asm"))]
 pub struct Options {
@@ -14,8 +16,7 @@ pub struct Options {
 }
 
 
-fn main() {
-    let opts = options().run();
-    println!("{:?}", opts);
+fn main() -> ExitCode {
+    options().run_with(|opts| println!("{opts:?}"))
 }
 ```

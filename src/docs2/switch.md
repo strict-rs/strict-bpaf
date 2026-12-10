@@ -1,37 +1,41 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    verbose: bool,
-    release: bool,
-    default_features: bool,
+  verbose:          bool,
+  mode:             Mode,
+  default_features: bool,
+}
+
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub enum Mode {
+  Release,
+  Debug,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let verbose = short('v')
-        .long("verbose")
-        .help("Produce verbose output")
-        .switch();
-    let release = long("release")
-        .help("Build artifacts in release mode")
-        .flag(true, false);
-    let default_features = long("no-default-features")
-        .help("Do not activate default features")
-        // default_features uses opposite values,
-        // producing `true` when value is absent
-        .flag(false, true);
+  let verbose = short('v').long("verbose").help("Produce verbose output").switch();
+  // `flag` works with any type, not just `bool`
+  let mode = long("release")
+    .help("Build artifacts in release mode")
+    .flag(Mode::Release, Mode::Debug);
+  let default_features = long("no-default-features")
+    .help("Do not activate default features")
+    // default_features uses opposite values,
+    // producing `true` when value is absent
+    .flag(false, true);
 
-    construct!(Options {
-        verbose,
-        release,
-        default_features,
-    })
-    .to_options()
+  construct!(Options {
+    verbose,
+    mode,
+    default_features,
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -39,31 +43,38 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// Produce verbose output
-    // bpaf uses `switch` for `bool` fields in named
-    // structs unless consumer attribute is present.
-    // But it is also possible to give it explicit
-    // consumer annotation to serve as a reminder:
-    // #[bpaf(short, long, switch)]
-    #[bpaf(short, long)]
-    verbose: bool,
+  /// Produce verbose output
+  // bpaf uses `switch` for `bool` fields in named
+  // structs unless consumer attribute is present.
+  // But it is also possible to give it explicit
+  // consumer annotation to serve as a reminder:
+  // #[bpaf(short, long, switch)]
+  #[bpaf(short, long)]
+  verbose: bool,
 
-    #[bpaf(flag(true, false))]
-    /// Build artifacts in release mode
-    release: bool,
+  /// Build artifacts in release mode
+  // `flag` works with any type, not just `bool`
+  #[bpaf(long("release"), flag(Mode::Release, Mode::Debug))]
+  mode: Mode,
 
-    /// Do not activate default features
-    // default_features uses opposite values,
-    // producing `true` when value is absent
-    #[bpaf(long("no-default-features"), flag(false, true))]
-    default_features: bool,
+  /// Do not activate default features
+  // default_features uses opposite values,
+  // producing `true` when value is absent
+  #[bpaf(long("no-default-features"), flag(false, true))]
+  default_features: bool,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub enum Mode {
+  Release,
+  Debug,
+}
+
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -107,7 +118,7 @@ second value.
 
 <div class='bpaf-doc'>
 $ app <br>
-Options { verbose: false, release: false, default_features: true }
+Options { verbose: false, mode: Debug, default_features: true }
 </div>
 
 

@@ -2,15 +2,18 @@
 //!
 //! This program accepts "-f -f -f" or "-fffff" but not "-f"
 
-use bpaf::*;
+use std::io;
+use std::io::Write as _;
+use std::process::ExitCode;
 
-fn main() {
-    let opt = short('f')
-        .req_flag(())
-        .many()
-        .guard(|x| x.len() >= 2, "at least two arguments are required")
-        .to_options()
-        .run();
+use bpaf::Parser as _;
+use bpaf::short;
 
-    println!("{:?}", opt);
+fn main() -> ExitCode {
+  short('f')
+    .req_flag(())
+    .many()
+    .guard(|flags| flags.len() >= 2, "at least two arguments are required")
+    .to_options()
+    .run_with(|flags| writeln!(io::stdout(), "-f is used {} times", flags.len()))
 }

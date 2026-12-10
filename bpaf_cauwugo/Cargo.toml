@@ -15,8 +15,15 @@ description = "A cargo frontend with dynamic completion"
 [dependencies]
 bpaf = { workspace = true, features = ["derive", "autocomplete"] }
 cargo_metadata.workspace = true
-once_cell.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+strict-test-support.workspace = true
+
+[lints]
+workspace = true
 
 [[bin]]
 name = "cauwugo"
 path = "src/main.rs"
+

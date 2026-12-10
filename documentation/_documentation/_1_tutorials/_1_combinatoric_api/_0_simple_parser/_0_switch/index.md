@@ -25,7 +25,7 @@ fn simple_switch() -> impl Parser<bool> {
 ```
 
 The switch parser we just made implements trait [`Parser`] and to run it you convert it to [`OptionParser`] with
-[`Parser::to_options`] and run it with [`OptionParser::run`]
+[`Parser::to_options`] and run it with [`OptionParser::run_with`]
 
 Full example with some sample inputs and outputs:
 #![cfg_attr(not(doctest), doc = include_str!("docs2/compose_basic_switch.md"))]

@@ -235,7 +235,7 @@ values should be consumed. Not everything present inside [`Parser`] can be repes
 of plain applicative functors - specifically [`parse`](Parser::parse) is not and it is best
 though of as a function that takes one applicative and gives a different applicative back.
 The actual values will show up inside once `bpaf` starts running the [`OptionParser`] with
-[`run`](OptionParser::run).
+[`run_with`](OptionParser::run_with).
 
 ## Taking the results out
 

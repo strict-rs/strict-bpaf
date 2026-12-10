@@ -4,160 +4,257 @@
 //! Parsing snippet from cargo-show-asm
 //! Derive + typed fallback + external both with and without name
 
-use bpaf::{Bpaf, Parser, ShellComp, construct, long};
-use std::{convert::Infallible, path::PathBuf};
+use std::convert::Infallible;
+use std::env;
+use std::io;
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use bpaf::Bpaf;
+use bpaf::Parser;
+use bpaf::ShellComp;
+use bpaf::construct;
+use bpaf::long;
 
 #[derive(Clone, Debug, Bpaf)]
 #[bpaf(options("asm"))] // derives cargo helper for cargo-asm
-#[allow(clippy::struct_excessive_bools)]
-pub struct Options {
-    #[bpaf(external(parse_manifest_path))]
-    pub manifest_path: PathBuf,
-    /// Custom target directory for generated artifacts
-    #[bpaf(argument("DIR"))]
-    pub target_dir: Option<PathBuf>,
-    /// Package to use if ambigous
-    #[bpaf(long, short, argument("SPEC"))]
-    pub package: Option<String>,
-    #[bpaf(external, optional)]
-    pub focus: Option<Focus>,
-    /// Produce a build plan instead of actually building
-    pub dry: bool,
-    /// Requires Cargo.lock and cache are up to date
-    pub frozen: bool,
-    /// Requires Cargo.lock is up to date
-    pub locked: bool,
-    /// Run without accessing the network
-    pub offline: bool,
-    #[bpaf(external)]
-    pub format: Format,
-    #[bpaf(external, fallback(Syntax::Intel))]
-    pub syntax: Syntax,
-    #[bpaf(external)]
-    pub selected_function: SelectedFunction,
+/// Show generated code
+struct Options {
+  /// Path to Cargo.toml
+  #[bpaf(external(parse_manifest_path))]
+  manifest_path:     PathBuf,
+  /// Custom target directory for generated artifacts
+  #[bpaf(argument("DIR"))]
+  target_dir:        Option<PathBuf>,
+  /// Package to use if ambigous
+  #[bpaf(long, short, argument("SPEC"))]
+  package:           Option<String>,
+  /// Artifact to use
+  #[bpaf(external, optional)]
+  focus:             Option<Focus>,
+  /// What to build
+  #[bpaf(external)]
+  plan:              Plan,
+  /// Where to get dependencies from
+  #[bpaf(external)]
+  access:            Access,
+  /// How to render output
+  #[bpaf(external)]
+  format:            Format,
+  /// Output type
+  #[bpaf(external, fallback(Syntax::Intel))]
+  syntax:            Syntax,
+  /// Item to pick from the output
+  #[bpaf(external)]
+  selected_function: SelectedFunction,
+}
+
+#[derive(Debug, Clone, Copy, Bpaf)]
+#[bpaf(ignore_rustdoc)]
+/// Options for the build itself
+struct Plan {
+  /// Produce a build plan instead of actually building
+  dry:    bool,
+  /// Requires Cargo.lock and cache are up to date
+  frozen: bool,
+}
+
+#[derive(Debug, Clone, Copy, Bpaf)]
+#[bpaf(ignore_rustdoc)]
+/// Options for dependencies
+struct Access {
+  /// Requires Cargo.lock is up to date
+  locked:  bool,
+  /// Run without accessing the network
+  offline: bool,
 }
 
 #[derive(Debug, Clone, Bpaf)]
 /// Item to pick from the output
-pub struct SelectedFunction {
-    /// Complete or partial function name to filter
-    #[bpaf(positional("FUNCTION"))]
-    pub function: Option<String>,
-    /// Select nth item from a filtered list
-    #[bpaf(positional("INDEX"), fallback(0))]
-    pub nth: usize,
+struct SelectedFunction {
+  /// Complete or partial function name to filter
+  #[bpaf(positional("FUNCTION"))]
+  function: Option<String>,
+  /// Select nth item from a filtered list
+  #[bpaf(positional("INDEX"), fallback(0))]
+  nth:      usize,
 }
 
+/// Full path to the manifest
+#[allow(
+  clippy::single_call_fn,
+  reason = "default path depends on the current directory, which an attribute can not express"
+)]
 fn parse_manifest_path() -> impl Parser<PathBuf> {
-    long("manifest-path")
-        .help("Path to Cargo.toml")
-        .argument::<PathBuf>("PATH")
-        .complete_shell(ShellComp::File {
-            mask: Some("*.toml"),
-        })
-        .parse(|p| {
-            // cargo-metadata wants to see
-            if p.is_absolute() {
-                Ok(p)
-            } else {
-                std::env::current_dir()
-                    .map(|d| d.join(p))
-                    .and_then(|full_path| full_path.canonicalize())
-            }
-        })
-        .fallback_with(|| std::env::current_dir().map(|x| x.join("Cargo.toml")))
+  long("manifest-path")
+    .help("Path to Cargo.toml")
+    .argument::<PathBuf>("PATH")
+    .complete_shell(&ShellComp::File {
+      mask: Some("*.toml")
+    })
+    .parse(|path| {
+      // cargo-metadata wants to see
+      if path.is_absolute() {
+        Ok(path)
+      } else {
+        env::current_dir()?.join(path).canonicalize()
+      }
+    })
+    .fallback_with(|| env::current_dir().map(|dir| dir.join("Cargo.toml")))
 }
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Copy, Bpaf)]
 /// How to render output
-pub struct Format {
-    /// Print interleaved Rust code
-    pub rust: bool,
+struct Format {
+  /// Print interleaved Rust code
+  rust: bool,
 
-    #[bpaf(external(color_detection))]
-    pub color: bool,
+  /// Color highlighting
+  #[bpaf(external(color_detection))]
+  color: Color,
 
-    /// include full demangled name instead of just prefix
-    pub full_name: bool,
+  /// include full demangled name instead of just prefix
+  full_name: bool,
 }
 
-#[derive(Debug, Clone, Bpaf)]
+/// Color highlighting
+#[derive(Debug, Clone, Copy)]
+enum Color {
+  /// Enabled
+  On,
+  /// Disabled
+  Off,
+}
+
+#[derive(Debug, Clone, Copy, Bpaf)]
 /// Pick output type
 ///
 /// included help
 ///
 ///
 /// Extended help
-pub enum Syntax {
-    /// Generate assembly using Intel style
-    Intel,
-    /// Generate assembly using AT&T style
-    Att,
+enum Syntax {
+  /// Generate assembly using Intel style
+  Intel,
+  /// Generate assembly using AT&T style
+  Att,
 }
 
-fn color_detection() -> impl Parser<bool> {
-    let yes = long("color")
-        .help("Enable color highlighting")
-        .req_flag(true);
-    let no = long("no-color")
-        .help("Disable color highlighting")
-        .req_flag(false);
-    construct!([yes, no]).fallback_with::<_, Infallible>(|| {
-        // we can call for supports-color crate here
-        Ok(true)
-    })
+/// Ask the terminal unless there's an explicit choice
+#[allow(
+  clippy::single_call_fn,
+  reason = "two flags and a detected default produce a single value"
+)]
+fn color_detection() -> impl Parser<Color> {
+  let yes = long("color").help("Enable color highlighting").req_flag(Color::On);
+  let no = long("no-color").help("Disable color highlighting").req_flag(Color::Off);
+  construct!([yes, no]).fallback_with::<_, Infallible>(|| {
+    // we can call for supports-color crate here
+    Ok(Color::On)
+  })
 }
 
-fn comp_examples(prefix: &String) -> Vec<(String, Option<String>)> {
-    // in the actual app we can ask cargo-metadata for this info
-    let examples = ["derive_show_asm", "coreutils", "comonad"];
-    examples
-        .iter()
-        .filter_map(|e| {
-            if e.starts_with(prefix) {
-                Some((e.to_string(), None))
-            } else {
-                None
-            }
-        })
-        .collect()
+/// Suggest examples with names that start with the input
+#[allow(
+  clippy::single_call_fn,
+  reason = "a real program gets this list from cargo, so it stays separate from the parser"
+)]
+fn comp_examples(prefix: &String) -> Vec<(&'static str, Option<&'static str>)> {
+  // in the actual app we can ask cargo-metadata for this info
+  ["derive_show_asm", "coreutils", "comonad"]
+    .into_iter()
+    .filter(|name| name.starts_with(prefix))
+    .map(|name| (name, None))
+    .collect()
 }
 
 #[derive(Debug, Clone, Bpaf)]
 /// Select artifact to use for analysis
 ///
 /// Only one is valid
-pub enum Focus {
-    /// Show results from library code
-    Lib,
+enum Focus {
+  /// Show results from library code
+  Lib,
 
-    Test(
-        /// Show results from a test
-        #[bpaf(long("test"), argument("TEST"))]
-        String,
-    ),
+  /// Test with this name
+  Test(
+    /// Show results from a test
+    #[bpaf(long("test"), argument("TEST"))]
+    String,
+  ),
 
-    Bench(
-        /// Show results from a benchmark
-        #[bpaf(long("bench"), argument("BENCH"))]
-        String,
-    ),
+  /// Benchmark with this name
+  Bench(
+    /// Show results from a benchmark
+    #[bpaf(long("bench"), argument("BENCH"))]
+    String,
+  ),
 
-    Example(
-        /// Show results from an example
-        #[bpaf(long("example"), argument("EXAMPLE"), complete(comp_examples))]
-        String,
-    ),
+  /// Example with this name
+  Example(
+    /// Show results from an example
+    #[bpaf(long("example"), argument("EXAMPLE"), complete(comp_examples))]
+    String,
+  ),
 
-    Bin(
-        /// Show results from a binary
-        #[bpaf(long("bin"), argument("BIN"))]
-        String,
-    ),
+  /// Binary with this name
+  Bin(
+    /// Show results from a binary
+    #[bpaf(long("bin"), argument("BIN"))]
+    String,
+  ),
 }
 
-fn main() {
-    println!("{:#?}", options().run());
+impl Focus {
+  /// Print the selected artifact
+  fn show(&self, stdout: &mut impl Write) -> io::Result<()> {
+    match *self {
+      Self::Lib => writeln!(stdout, "library"),
+      Self::Test(ref name) => writeln!(stdout, "test: {name}"),
+      Self::Bench(ref name) => writeln!(stdout, "benchmark: {name}"),
+      Self::Example(ref name) => writeln!(stdout, "example: {name}"),
+      Self::Bin(ref name) => writeln!(stdout, "binary: {name}"),
+    }
+  }
+}
+
+impl Format {
+  /// Print rendering options
+  fn show(self, stdout: &mut impl Write) -> io::Result<()> {
+    writeln!(stdout, "rust: {}, full name: {}", self.rust, self.full_name)?;
+    match self.color {
+      Color::On => writeln!(stdout, "with colors"),
+      Color::Off => writeln!(stdout, "without colors"),
+    }
+  }
+}
+
+fn main() -> ExitCode {
+  options().run_with(|opts| -> io::Result<()> {
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "manifest: {}", opts.manifest_path.display())?;
+    if let Some(dir) = opts.target_dir {
+      writeln!(stdout, "target directory: {}", dir.display())?;
+    }
+    if let Some(name) = opts.package {
+      writeln!(stdout, "package: {name}")?;
+    }
+    if let Some(focus) = opts.focus {
+      focus.show(&mut stdout)?;
+    }
+    writeln!(stdout, "dry: {}, frozen: {}", opts.plan.dry, opts.plan.frozen)?;
+    writeln!(stdout, "locked: {}, offline: {}", opts.access.locked, opts.access.offline)?;
+    opts.format.show(&mut stdout)?;
+    match opts.syntax {
+      Syntax::Intel => writeln!(stdout, "Intel syntax")?,
+      Syntax::Att => writeln!(stdout, "AT&T syntax")?,
+    }
+    if let Some(name) = opts.selected_function.function {
+      writeln!(stdout, "function: {name}, index {}", opts.selected_function.nth)?;
+    }
+    Ok(())
+  })
 }
 
 ```
@@ -169,74 +266,47 @@ fn main() {
 Example defines this parser
 
 
-<div class='bpaf-doc'>
-$ app --help<br>
-<p><b>Usage</b>: <tt><b>app</b></tt> [<tt><b>--manifest-path</b></tt>=<tt><i>PATH</i></tt>] [<tt><b>--target-dir</b></tt>=<tt><i>DIR</i></tt>] [<tt><b>-p</b></tt>=<tt><i>SPEC</i></tt>] [<tt><b>--lib</b></tt> | <tt><b>--test</b></tt>=<tt><i>TEST</i></tt> | <tt><b>--bench</b></tt>=<tt><i>BENCH</i></tt> | <tt><b>--example</b></tt>=<tt><i>EXAMPLE</i></tt> | <tt><b>--bin</b></tt>=<tt><i>BIN</i></tt>] [<tt><b>--dry</b></tt>] [<tt><b>--frozen</b></tt>] [<tt><b>--locked</b></tt>] [<tt><b>--offline</b></tt>] [<tt><b>--rust</b></tt>] [<tt><b>--color</b></tt> | <tt><b>--no-color</b></tt>] [<tt><b>--full-name</b></tt>] [<tt><b>--intel</b></tt> | <tt><b>--att</b></tt>] [<tt><i>FUNCTION</i></tt>] [<tt><i>INDEX</i></tt>]</p><p><div>
-<b>Select artifact to use for analysis</b><div style='padding-left: 0.5em'> Only one is valid</div></div><dl><dt><tt><b>    --lib</b></tt></dt>
-<dd>Show results from library code</dd>
-<dt><tt><b>    --test</b></tt>=<tt><i>TEST</i></tt></dt>
-<dd>Show results from a test</dd>
-<dt><tt><b>    --bench</b></tt>=<tt><i>BENCH</i></tt></dt>
-<dd>Show results from a benchmark</dd>
-<dt><tt><b>    --example</b></tt>=<tt><i>EXAMPLE</i></tt></dt>
-<dd>Show results from an example</dd>
-<dt><tt><b>    --bin</b></tt>=<tt><i>BIN</i></tt></dt>
-<dd>Show results from a binary</dd>
-</dl>
-</p><p><div>
-<b>How to render output</b></div><dl><dt><tt><b>    --rust</b></tt></dt>
-<dd>Print interleaved Rust code</dd>
-<dt><tt><b>    --color</b></tt></dt>
-<dd>Enable color highlighting</dd>
-<dt><tt><b>    --no-color</b></tt></dt>
-<dd>Disable color highlighting</dd>
-<dt><tt><b>    --full-name</b></tt></dt>
-<dd>include full demangled name instead of just prefix</dd>
-</dl>
-</p><p><div>
-<b>Pick output type</b><div style='padding-left: 0.5em'> included help</div></div><dl><dt><tt><b>    --intel</b></tt></dt>
-<dd>Generate assembly using Intel style</dd>
-<dt><tt><b>    --att</b></tt></dt>
-<dd>Generate assembly using AT&T style</dd>
-</dl>
-</p><p><div>
-<b>Item to pick from the output</b></div><dl><dt><tt><i>FUNCTION</i></tt></dt>
-<dd>Complete or partial function name to filter</dd>
-<dt><tt><i>INDEX</i></tt></dt>
-<dd>Select nth item from a filtered list</dd>
-</dl>
-</p><p><div>
-<b>Available options:</b></div><dl><dt><tt><b>    --manifest-path</b></tt>=<tt><i>PATH</i></tt></dt>
-<dd>Path to Cargo.toml</dd>
-<dt><tt><b>    --target-dir</b></tt>=<tt><i>DIR</i></tt></dt>
-<dd>Custom target directory for generated artifacts</dd>
-<dt><tt><b>-p</b></tt>, <tt><b>--package</b></tt>=<tt><i>SPEC</i></tt></dt>
-<dd>Package to use if ambigous</dd>
-<dt><tt><b>    --dry</b></tt></dt>
-<dd>Produce a build plan instead of actually building</dd>
-<dt><tt><b>    --frozen</b></tt></dt>
-<dd>Requires Cargo.lock and cache are up to date</dd>
-<dt><tt><b>    --locked</b></tt></dt>
-<dd>Requires Cargo.lock is up to date</dd>
-<dt><tt><b>    --offline</b></tt></dt>
-<dd>Run without accessing the network</dd>
-<dt><tt><b>-h</b></tt>, <tt><b>--help</b></tt></dt>
-<dd>Prints help information</dd>
-</dl>
-</p>
-<style>
-div.bpaf-doc {
-    padding: 14px;
-    background-color:var(--code-block-background-color);
-    font-family: "Source Code Pro", monospace;
-    margin-bottom: 0.75em;
-}
-div.bpaf-doc dt { margin-left: 1em; }
-div.bpaf-doc dd { margin-left: 3em; }
-div.bpaf-doc dl { margin-top: 0; padding-left: 1em; }
-div.bpaf-doc  { padding-left: 1em; }
-</style>
-</div>
+<pre>
+$ derive_show_asm --help
+Show generated code
+
+Usage: derive_show_asm [--manifest-path=PATH] [--target-dir=DIR] [-p=SPEC] [--lib | --test=TEST |
+--bench=BENCH | --example=EXAMPLE | --bin=BIN] [--dry] [--frozen] [--locked] [--offline] [--rust] [
+--color | --no-color] [--full-name] [--intel | --att] [FUNCTION] [INDEX]
+
+Select artifact to use for analysis
+   Only one is valid
+        --lib                 Show results from library code
+        --test=TEST           Show results from a test
+        --bench=BENCH         Show results from a benchmark
+        --example=EXAMPLE     Show results from an example
+        --bin=BIN             Show results from a binary
+
+How to render output
+        --rust                Print interleaved Rust code
+        --color               Enable color highlighting
+        --no-color            Disable color highlighting
+        --full-name           include full demangled name instead of just prefix
+
+Pick output type
+   included help
+        --intel               Generate assembly using Intel style
+        --att                 Generate assembly using AT&amp;T style
+
+Item to pick from the output
+    FUNCTION                  Complete or partial function name to filter
+    INDEX                     Select nth item from a filtered list
+
+Available options:
+        --manifest-path=PATH  Path to Cargo.toml
+        --target-dir=DIR      Custom target directory for generated artifacts
+    -p, --package=SPEC        Package to use if ambigous
+        --dry                 Produce a build plan instead of actually building
+        --frozen              Requires Cargo.lock and cache are up to date
+        --locked              Requires Cargo.lock is up to date
+        --offline             Run without accessing the network
+    -h, --help                Prints help information
+</pre>
 
 
 By default completion system lists all possible cases

@@ -1,23 +1,23 @@
-use bpaf::*;
-#[derive(Debug, Clone)]
-pub struct Options {
-    user: String,
-    appname: String,
-}
+//! You can use the name of the program as it was started by a user
 
-pub fn options() -> OptionParser<Options> {
-    let user = short('u')
-        .long("user")
-        .help("Specify user name")
-        // you can specify exact type argument should produce
-        // for as long as it implements `FromStr`
-        .argument::<String>("NAME");
+use std::io;
+use std::io::Write as _;
+use std::process::ExitCode;
 
-    construct!(Options { user, appname() }).to_options()
-}
+use bpaf::Parser as _;
+use bpaf::appname;
+use bpaf::construct;
+use bpaf::short;
 
-fn main() {
-    let opts = options().run();
-    println!("user: {}", opts.user);
-    println!("appname: {}", opts.appname);
+fn main() -> ExitCode {
+  let user = short('u')
+    .long("user")
+    .help("Specify user name")
+    // you can specify exact type argument should produce
+    // for as long as it implements `FromStr`
+    .argument::<String>("NAME");
+
+  construct!(user, appname())
+    .to_options()
+    .run_with(|(name, app)| writeln!(io::stdout(), "user: {name}\nappname: {app}"))
 }

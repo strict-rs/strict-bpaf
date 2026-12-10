@@ -17,6 +17,7 @@ parsing.
 
 ```no_run
 # use std::str::FromStr;
+use std::process::ExitCode;
 # use bpaf::*;
 #[derive(Debug, Clone, Copy)]
 pub struct Ratio(u8);
@@ -39,8 +40,8 @@ struct Options {
     ratio: Ratio
 }
 
-fn main() {
-    println!("{:?}", options().run());
+fn main() -> ExitCode {
+    options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -57,18 +58,16 @@ enum OutputFormat {
     Llvm
 }
 
-fn main() {
-    let format = output_format().run();
-
+fn main() -> ExitCode {
     // `rustc` ensures you handle each case, parser won't try to consume
     // combinations of flags it can't represent. For example it won't accept
     // both `--intel` and `--att` at once
     // (unless it can collect multiple of them in a vector)
-    match format {
+    output_format().run_with(|format| match format {
         OutputFormat::Intel => ...,
         OutputFormat::Att => ...,
         OutputFormat::Llvm => ...,
-    }
+    })
 }
 ```
 
@@ -85,19 +84,20 @@ struct OutputFormat {
     llvm: bool,
 }
 
-fn main() {
-    let format = output_format().run();
-    // what happens when none matches? Or all of them?
-    // What happens when you add a new output format?
-    if format.intel {
-        ...
-    } else if format.att {
-        ...
-    } else if format.llvm {
-        ...
-    } else {
-        // can this branch be reached?
-    }
+fn main() -> ExitCode {
+    output_format().run_with(|format| {
+        // what happens when none matches? Or all of them?
+        // What happens when you add a new output format?
+        if format.intel {
+            ...
+        } else if format.att {
+            ...
+        } else if format.llvm {
+            ...
+        } else {
+            // can this branch be reached?
+        }
+    })
 }
 ```
 

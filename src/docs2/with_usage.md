@@ -1,36 +1,33 @@
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    release: bool,
-    binary: String,
+  release: bool,
+  binary:  String,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let release = short('r')
-        .long("release")
-        .help("Perform actions in release mode")
-        .switch();
+  let release = short('r').long("release").help("Perform actions in release mode").switch();
 
-    let binary = short('b')
-        .long("binary")
-        .help("Use this binary")
-        .argument("BIN");
+  let binary = short('b').long("binary").help("Use this binary").argument("BIN");
 
-    construct!(Options { release, binary })
-        .to_options()
-        .with_usage(|u| {
-            let mut doc = Doc::default();
-            doc.emphasis("Usage: ");
-            doc.literal("my_program");
-            doc.text(" ");
-            doc.doc(&u);
-            doc
-        })
+  construct!(Options {
+    release,
+    binary
+  })
+  .to_options()
+  .with_usage(|usage| {
+    let mut doc = Doc::default();
+    doc.emphasis("Usage: ");
+    doc.literal("my_program");
+    doc.text(" ");
+    doc.doc(&usage);
+    doc
+  })
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

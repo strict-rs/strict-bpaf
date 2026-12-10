@@ -1,20 +1,26 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-use bpaf::*;
+use bpaf::OptionParser;
+use bpaf::Parser as _;
+use bpaf::construct;
+use bpaf::positional;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    message: String,
+  message: String,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let message = positional("MESSAGE").help("Message to print in a big friendly letters");
-    construct!(Options { message }).to_options()
+  let message = positional("MESSAGE").help("Message to print in a big friendly letters");
+  construct!(Options {
+    message
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -22,18 +28,18 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-use bpaf::*;
+use bpaf::Bpaf;
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// Message to print in a big friendly letters
-    #[bpaf(positional("MESSAGE"))]
-    message: String,
+  /// Message to print in a big friendly letters
+  #[bpaf(positional("MESSAGE"))]
+  message: String,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

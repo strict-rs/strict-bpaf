@@ -1,27 +1,42 @@
-use crate::shared::{CargoOpts, cargo_opts, parse_package};
-use bpaf::*;
-use std::process::Command;
+//! `cargo clean`
+
+use std::ffi::OsString;
+
+use bpaf::Bpaf;
+use bpaf::Parser;
+
+use crate::CargoArgs;
+use crate::shared::CargoOpts;
+use crate::shared::cargo_opts;
+use crate::shared::parse_package;
+use crate::shared::pass_option;
 
 #[derive(Debug, Clone, Bpaf)]
 #[bpaf(command, generate(parse_clean))]
 /// Remove artifacts that cargo has generated in the past
 pub struct Clean {
-    #[bpaf(external)]
-    pub cargo_opts: CargoOpts,
+  /// Shared options
+  #[bpaf(external)]
+  pub cargo_opts: CargoOpts,
 
-    /// Package to clean
-    #[bpaf(external)]
-    pub package: Option<&'static str>,
+  /// Package to clean
+  #[bpaf(external)]
+  pub package: Option<&'static str>,
 }
 
-impl Clean {
-    pub fn pass_to_cmd(&self, cmd: &mut Command) {
-        cmd.arg("clean");
-        pass_arg!(cmd, self.package, "--package");
-        self.cargo_opts.pass_to_cmd(cmd);
-    }
+impl CargoArgs for Clean {
+  fn pass_to(&self, args: &mut Vec<OsString>) {
+    args.push(OsString::from("clean"));
+    pass_option(args, "--package", self.package);
+    self.cargo_opts.pass_to(args);
+  }
 }
 
+/// Package to clean
+#[allow(
+  clippy::single_call_fn,
+  reason = "cleaning a package needs a different explanation than changing it"
+)]
 fn package() -> impl Parser<Option<&'static str>> {
-    parse_package("Package to clean artifacts for")
+  parse_package("Package to clean artifacts for")
 }

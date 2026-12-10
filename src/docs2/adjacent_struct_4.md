@@ -1,53 +1,55 @@
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    meal: Vec<Meal>,
-    premium: bool,
+  meal:    Vec<Meal>,
+  premium: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 struct Meal {
-    m: (),
-    spicy: Option<usize>,
-    drink: bool,
-    dish: usize,
+  start: (),
+  spicy: Option<usize>,
+  drink: bool,
+  dish:  usize,
 }
 
 /// You can mix all sorts of things inside the adjacent group
 fn meal() -> impl Parser<Meal> {
-    let m = short('o')
-        .long("meal")
-        .help("A meal [o]rder consists of a main dish with an optional drink")
-        .req_flag(());
-    let spicy = long("spicy")
-        .help("On a scale from 1 to a lot, how spicy do you want your meal?")
-        .argument::<usize>("SPICY")
-        .optional();
-    let drink = long("drink")
-        .help("Do you want drink with your meal?")
-        .switch();
-    let dish = positional::<usize>("DISH").help("Main dish number");
-    construct!(Meal {
-        m,
-        spicy,
-        drink,
-        dish
-    })
-    .adjacent()
+  let start = short('o')
+    .long("meal")
+    .help("A meal [o]rder consists of a main dish with an optional drink")
+    .req_flag(());
+  let spicy = long("spicy")
+    .help("On a scale from 1 to a lot, how spicy do you want your meal?")
+    .argument::<usize>("SPICY")
+    .optional();
+  let drink = long("drink").help("Do you want drink with your meal?").switch();
+  let dish = positional::<usize>("DISH").help("Main dish number");
+  construct!(Meal {
+    start,
+    spicy,
+    drink,
+    dish
+  })
+  .adjacent()
 }
 
 pub fn options() -> OptionParser<Options> {
-    let premium = short('p')
-        .long("premium")
-        .help("Do you want to opt in for premium service?")
-        .switch();
-    let meal = meal().many();
-    construct!(Options { meal, premium }).to_options()
+  let premium = short('p')
+    .long("premium")
+    .help("Do you want to opt in for premium service?")
+    .switch();
+  let meal = meal().many();
+  construct!(Options {
+    meal,
+    premium
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -91,7 +93,7 @@ Let's start simple - a single flag accepts a bunch of stuff, and eveything is pr
 
 <div class='bpaf-doc'>
 $ app --meal 330 --spicy 10 --drink<br>
-Options { meal: [Meal { m: (), spicy: Some(10), drink: true, dish: 330 }], premium: false }
+Options { meal: [Meal { start: (), spicy: Some(10), drink: true, dish: 330 }], premium: false }
 </div>
 
 
@@ -100,7 +102,7 @@ You can omit some parts, but also have multiple groups thank to `many`
 
 <div class='bpaf-doc'>
 $ app --meal 100 --drink --meal 30 --spicy 10 --meal 50<br>
-Options { meal: [Meal { m: (), spicy: None, drink: true, dish: 100 }, Meal { m: (), spicy: Some(10), drink: false, dish: 30 }, Meal { m: (), spicy: None, drink: false, dish: 50 }], premium: false }
+Options { meal: [Meal { start: (), spicy: None, drink: true, dish: 100 }, Meal { start: (), spicy: Some(10), drink: false, dish: 30 }, Meal { start: (), spicy: None, drink: false, dish: 50 }], premium: false }
 </div>
 
 
@@ -109,7 +111,7 @@ As usual it can be mixed with standalone flags
 
 <div class='bpaf-doc'>
 $ app --premium --meal 42<br>
-Options { meal: [Meal { m: (), spicy: None, drink: false, dish: 42 }], premium: true }
+Options { meal: [Meal { start: (), spicy: None, drink: false, dish: 42 }], premium: true }
 </div>
 
 

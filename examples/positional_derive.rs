@@ -1,20 +1,24 @@
 //! Derive for struct with named values that uses positional argument
 
-use bpaf::*;
+use std::io;
+use std::io::Write as _;
 use std::path::PathBuf;
+use std::process::ExitCode;
 
-#[allow(dead_code)]
+use bpaf::Bpaf;
+
 #[derive(Debug, Clone, Bpaf)]
 #[bpaf(options)]
+/// Files with a number
 struct Options {
-    /// Mysterious value
-    #[bpaf(argument("VAL"), fallback(42))]
-    value: u32,
-    #[bpaf(positional("FILE"))]
-    files: Vec<PathBuf>,
+  /// Mysterious value
+  #[bpaf(long("value"), argument("VAL"), fallback(42))]
+  mystery: u32,
+  /// Files to process
+  #[bpaf(positional("FILE"))]
+  files:   Vec<PathBuf>,
 }
 
-fn main() {
-    let opts = options().run();
-    println!("{:#?}", opts);
+fn main() -> ExitCode {
+  options().run_with(|opts| writeln!(io::stdout(), "value: {}, files: {}", opts.mystery, opts.files.len()))
 }

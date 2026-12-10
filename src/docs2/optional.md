@@ -1,19 +1,23 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    version: Option<usize>,
-    feature: Option<String>,
+  version: Option<usize>,
+  feature: Option<String>,
 }
 pub fn options() -> OptionParser<Options> {
-    let version = long("version").argument("VERS").optional();
-    let feature = long("feature").argument("FEAT").optional();
-    construct!(Options { version, feature }).to_options()
+  let version = long("version").argument("VERS").optional();
+  let feature = long("feature").argument("FEAT").optional();
+  construct!(Options {
+    version,
+    feature
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -21,17 +25,17 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(argument("VERS"))]
-    version: Option<usize>,
-    #[bpaf(argument("FEAT"))]
-    feature: Option<String>,
+  #[bpaf(argument("VERS"))]
+  version: Option<usize>,
+  #[bpaf(argument("FEAT"))]
+  feature: Option<String>,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

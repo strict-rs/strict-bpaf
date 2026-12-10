@@ -1,43 +1,40 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    height: Option<usize>,
-    height_str: Option<String>,
-    width: Option<usize>,
-    width_str: Option<String>,
+  height:     Option<usize>,
+  height_str: Option<String>,
+  width:      Option<usize>,
+  width_str:  Option<String>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    // contains catch
-    let height = long("height")
-        .help("Height of a rectangle")
-        .argument::<usize>("PX")
-        .optional()
-        .catch();
+  // contains catch
+  let height = long("height")
+    .help("Height of a rectangle")
+    .argument::<usize>("PX")
+    .optional()
+    .catch();
 
-    let height_str = long("height").argument::<String>("PX").optional().hide();
+  let height_str = long("height").argument::<String>("PX").optional().hide();
 
-    // contains no catch
-    let width = long("width")
-        .help("Width of a rectangle")
-        .argument::<usize>("PX")
-        .optional();
+  // contains no catch
+  let width = long("width").help("Width of a rectangle").argument::<usize>("PX").optional();
 
-    let width_str = long("width").argument::<String>("PX").optional().hide();
+  let width_str = long("width").argument::<String>("PX").optional().hide();
 
-    construct!(Options {
-        height,
-        height_str,
-        width,
-        width_str
-    })
-    .to_options()
+  construct!(Options {
+    height,
+    height_str,
+    width,
+    width_str
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -45,26 +42,26 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(long, argument("PX"), optional, catch)]
-    /// Height of a rectangle
-    height: Option<usize>,
+  #[bpaf(long, argument("PX"), optional, catch)]
+  /// Height of a rectangle
+  height: Option<usize>,
 
-    #[bpaf(long("height"), argument("PX"), optional, hide)]
-    height_str: Option<String>,
+  #[bpaf(long("height"), argument("PX"), optional, hide)]
+  height_str: Option<String>,
 
-    #[bpaf(long, argument("PX"), optional)]
-    /// Width of a rectangle
-    width: Option<usize>,
+  #[bpaf(long, argument("PX"), optional)]
+  /// Width of a rectangle
+  width: Option<usize>,
 
-    #[bpaf(long("width"), argument("PX"), optional, hide)]
-    width_str: Option<String>,
+  #[bpaf(long("width"), argument("PX"), optional, hide)]
+  width_str: Option<String>,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

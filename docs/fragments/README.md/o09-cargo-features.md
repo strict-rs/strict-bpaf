@@ -22,7 +22,6 @@
 * `docgen`: generate documentation from help declaration, see [`OptionParser::render_markdown`][__link72] and [`doc`][__link73]. Disabled by default.
 
 
- [__cargo_doc2readme_dependencies_info]: ggGmYW0CYXZlMC43LjJhdIQb2o_SNWoR6AAb3_T-k0ODPHwbnQW7uS_D2XsbjVFFtK-lC3BhYvVhcoQbcQvAQGULdaobIleu3R83LfIbDG8Lr0Lfz8sbqdEydbzzJmphZIKCbl9kb2N1bWVudGF0aW9u9oJkYnBhZmYwLjEwLjA
  [__link0]: https://docs.rs/_documentation/latest/_documentation/?search=_0_intro
  [__link1]: https://docs.rs/_documentation/latest/_documentation/?search=_1_tutorials
  [__link10]: https://docs.rs/bpaf/0.10.0/bpaf/fn.long.html
@@ -81,7 +80,7 @@
  [__link59]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::render_manpage
  [__link6]: https://docs.rs/_documentation/latest/_documentation/?search=_4_explanation
  [__link60]: https://docs.rs/bpaf/0.10.0/bpaf/doc/index.html
- [__link61]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run
+ [__link61]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run_with
  [__link62]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::check_invariants
  [__link63]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run_inner
  [__link64]: https://docs.rs/bpaf/0.10.0/bpaf/?search=args::Args
@@ -91,9 +90,11 @@
  [__link68]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure
  [__link69]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::exit_code
  [__link7]: https://github.com/pacak/bpaf/discussions
- [__link70]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::unwrap_stdout
- [__link71]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::unwrap_stderr
+ [__link70]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::into_stdout
+ [__link71]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::into_stderr
  [__link72]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::render_markdown
  [__link73]: https://docs.rs/bpaf/0.10.0/bpaf/?search=doc
+ [__link74]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run
+ [__link75]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::RunFailure
  [__link8]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
  [__link9]: https://docs.rs/bpaf/0.10.0/bpaf/fn.short.html

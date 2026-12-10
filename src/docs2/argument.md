@@ -1,33 +1,37 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    name: String,
-    age: usize,
+  name: String,
+  age:  usize,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let name = short('n')
-        .long("name")
-        .help("Specify user name")
-        // you can specify exact type argument should produce
-        // for as long as it implements `FromStr`
-        .argument::<String>("NAME");
+  let name = short('n')
+    .long("name")
+    .help("Specify user name")
+    // you can specify exact type argument should produce
+    // for as long as it implements `FromStr`
+    .argument::<String>("NAME");
 
-    let age = long("age")
-        .help("Specify user age")
-        // but often rust can figure it out from the context,
-        // here age is going to be `usize`
-        .argument("AGE")
-        .fallback(18)
-        .display_fallback();
+  let age = long("age")
+    .help("Specify user age")
+    // but often rust can figure it out from the context,
+    // here age is going to be `usize`
+    .argument("AGE")
+    .fallback(18)
+    .display_fallback();
 
-    construct!(Options { name, age }).to_options()
+  construct!(Options {
+    name,
+    age
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -35,23 +39,23 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    // you can specify exact type argument should produce
-    // for as long as it implements `FromStr`
-    #[bpaf(short, long, argument::<String>("NAME"))]
-    /// Specify user name
-    name: String,
-    // but often rust can figure it out from the context,
-    // here age is going to be `usize`
-    #[bpaf(argument("AGE"), fallback(18), display_fallback)]
-    /// Specify user age
-    age: usize,
+  // you can specify exact type argument should produce
+  // for as long as it implements `FromStr`
+  #[bpaf(short, long, argument::<String>("NAME"))]
+  /// Specify user name
+  name: String,
+  // but often rust can figure it out from the context,
+  // here age is going to be `usize`
+  #[bpaf(argument("AGE"), fallback(18), display_fallback)]
+  /// Specify user age
+  age:  usize,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

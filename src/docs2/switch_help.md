@@ -1,43 +1,39 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    verbose: bool,
-    name: String,
-    output: Option<String>,
+  verbose: bool,
+  name:    String,
+  output:  Option<String>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let verbose = short('v')
-        .long("verbose")
-        .help(
-            "\
+  let verbose = short('v')
+    .long("verbose")
+    .help(
+      "\
 Output detailed help information, you can specify it multiple times
 
  when used once it outputs basic diagnostic info,
  when used twice or three times - it includes extra debugging.",
-            // ^ note extra spaces before "when" that preserve the linebreaks
-        )
-        .switch();
-    let name = long("name")
-        .help("Use this as a task name")
-        .argument("NAME");
+      // ^ note extra spaces before "when" that preserve the linebreaks
+    )
+    .switch();
+  let name = long("name").help("Use this as a task name").argument("NAME");
 
-    let output = positional("OUTPUT")
-        .help("Save output to a file")
-        .optional();
+  let output = positional("OUTPUT").help("Save output to a file").optional();
 
-    construct!(Options {
-        verbose,
-        name,
-        output
-    })
-    .to_options()
+  construct!(Options {
+    verbose,
+    name,
+    output
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -45,28 +41,28 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(short, long)]
-    /// Output detailed help information, you can specify it multiple times
-    ///
-    ///  when used once it outputs basic diagnostic info,
-    ///  when used twice or three times - it includes extra debugging.
-    //  ^ note extra spaces before when that preserve the linebreaks
-    verbose: bool,
+  #[bpaf(short, long)]
+  /// Output detailed help information, you can specify it multiple times
+  ///
+  ///  when used once it outputs basic diagnostic info,
+  ///  when used twice or three times - it includes extra debugging.
+  //  ^ note extra spaces before when that preserve the linebreaks
+  verbose: bool,
 
-    #[bpaf(argument("NAME"))]
-    /// Use this as a task name
-    name: String,
+  #[bpaf(argument("NAME"))]
+  /// Use this as a task name
+  name: String,
 
-    #[bpaf(positional("OUTPUT"))]
-    /// Save output to a file
-    output: Option<String>,
+  #[bpaf(positional("OUTPUT"))]
+  /// Save output to a file
+  output: Option<String>,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

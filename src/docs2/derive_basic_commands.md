@@ -1,22 +1,22 @@
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub enum Options {
-    #[bpaf(command("run"))]
-    /// Run a binary
-    Run {
-        /// Name of a binary crate
-        name: String,
-    },
+  #[bpaf(command("run"))]
+  /// Run a binary
+  Run {
+    /// Name of a binary crate
+    name: String,
+  },
 
-    /// Run a self test
-    #[bpaf(command)]
-    Test,
+  /// Run a self test
+  #[bpaf(command)]
+  Test,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

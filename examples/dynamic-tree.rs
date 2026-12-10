@@ -1,80 +1,84 @@
 //! This example constructs dynamic command tree from a structure
 
-use bpaf::*;
+use std::io;
+use std::io::Write as _;
+use std::process::ExitCode;
 
+use bpaf::Parser;
+use bpaf::choice;
+use bpaf::pure;
+
+/// Part of a command tree
 #[derive(Debug, Clone)]
 enum Cog {
-    Command {
-        help: &'static str,
-        name: &'static str,
-        operation: &'static str,
-    },
-    Group {
-        name: &'static str,
-        help: &'static str,
-        nested: Vec<Cog>,
-    },
+  /// Runs a shell command
+  Command {
+    /// Description for `--help`
+    help:      &'static str,
+    /// Command name
+    name:      &'static str,
+    /// Shell command to run
+    operation: &'static str,
+  },
+  /// Contains more commands
+  Group {
+    /// Command name
+    name:   &'static str,
+    /// Description for `--help`
+    help:   &'static str,
+    /// Commands inside
+    nested: Vec<Self>,
+  },
 }
 
-fn config() -> Cog {
-    let echo1 = Cog::Command {
-        help: "First echo command",
-        name: "echoCommand",
-        operation: "echo 'some text'",
-    };
-
-    let echo2 = Cog::Command {
-        help: "Second echo command",
-        name: "anotherEchoCmd",
-        operation: "echo 'another text'",
-    };
-    let sleep = Cog::Command {
-        name: "sleepCommand",
-        help: "sleep for a bit",
-        operation: "sleep 5",
-    };
-    let group1 = Cog::Group {
-        name: "commandGroup",
-        help: "contains a single sleep",
-        nested: vec![sleep],
-    };
+/// Turn a structure into a parser
+fn make_parser(cog: &Cog) -> Box<dyn Parser<&'static str>> {
+  match *cog {
+    Cog::Command {
+      help,
+      name,
+      operation,
+    } => pure(operation).to_options().descr(help).command(name).boxed(),
     Cog::Group {
-        name: "commands",
-        help: "contains all the commands, can be flattened with choose but effort :)",
-        nested: vec![echo1, echo2, group1],
+      name,
+      help,
+      ref nested,
+    } => {
+      // parsers don't borrow from the structure
+      let parsers = nested.iter().map(make_parser).collect::<Vec<_>>();
+      choice(parsers).to_options().descr(help).command(name).boxed()
     }
+  }
 }
 
-fn choose<T>(xs: Vec<Box<dyn Parser<T> + 'static>>) -> Box<dyn Parser<T>>
-where
-    T: 'static,
-{
-    let mut items = xs.into_iter();
+fn main() -> ExitCode {
+  let echo1 = Cog::Command {
+    help:      "First echo command",
+    name:      "echoCommand",
+    operation: "echo 'some text'",
+  };
+  let echo2 = Cog::Command {
+    help:      "Second echo command",
+    name:      "anotherEchoCmd",
+    operation: "echo 'another text'",
+  };
+  let sleep = Cog::Command {
+    name:      "sleepCommand",
+    help:      "sleep for a bit",
+    operation: "sleep 5",
+  };
+  let group = Cog::Group {
+    name:   "commandGroup",
+    help:   "contains a single sleep",
+    nested: vec![sleep],
+  };
+  let config = Cog::Group {
+    name:   "commands",
+    help:   "contains all the commands, can be flattened with choice but effort :)",
+    nested: vec![echo1, echo2, group],
+  };
 
-    let mut res = items.next().unwrap();
-    for next in items {
-        res = construct!([res, next]).boxed()
-    }
-    res
-}
-
-fn make_parser(item: &Cog) -> Box<dyn Parser<&'static str>> {
-    match item {
-        Cog::Command {
-            help,
-            name,
-            operation,
-        } => Box::new(pure(*operation).to_options().descr(*help).command(name)),
-        Cog::Group { name, help, nested } => {
-            let nested = nested.iter().map(make_parser).collect::<Vec<_>>();
-            let inner = choose(nested);
-            inner.to_options().descr(*help).command(name).boxed()
-        }
-    }
-}
-
-fn main() {
-    let cfg = config();
-    let command = make_parser(&cfg).to_options().run();
-    println!("{:?}", command);
+  make_parser(&config)
+    .to_options()
+    .run_with(|command| writeln!(io::stdout(), "{command}"))
 }

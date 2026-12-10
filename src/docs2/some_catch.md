@@ -1,43 +1,43 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    height: Vec<usize>,
-    height_str: Vec<String>,
-    width: Vec<usize>,
-    width_str: Vec<String>,
+  height:     Vec<usize>,
+  height_str: Vec<String>,
+  width:      Vec<usize>,
+  width_str:  Vec<String>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    // contains catch
-    let height = long("height")
-        .help("Height of a rectangle")
-        .argument::<usize>("PX")
-        .some("You must specify some heights")
-        .catch();
+  // contains catch
+  let height = long("height")
+    .help("Height of a rectangle")
+    .argument::<usize>("PX")
+    .some("You must specify some heights")
+    .catch();
 
-    let height_str = long("height").argument::<String>("PX").many().hide();
+  let height_str = long("height").argument::<String>("PX").many().hide();
 
-    // contains no catch
-    let width = long("width")
-        .help("Width of a rectangle")
-        .argument::<usize>("PX")
-        .some("You must specify some widths");
+  // contains no catch
+  let width = long("width")
+    .help("Width of a rectangle")
+    .argument::<usize>("PX")
+    .some("You must specify some widths");
 
-    let width_str = long("width").argument::<String>("PX").many().hide();
+  let width_str = long("width").argument::<String>("PX").many().hide();
 
-    construct!(Options {
-        height,
-        height_str,
-        width,
-        width_str
-    })
-    .to_options()
+  construct!(Options {
+    height,
+    height_str,
+    width,
+    width_str
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -45,26 +45,26 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(long, argument("PX"), some("You must specify some heights"), catch)]
-    /// Height of a rectangle
-    height: Vec<usize>,
+  #[bpaf(long, argument("PX"), some("You must specify some heights"), catch)]
+  /// Height of a rectangle
+  height: Vec<usize>,
 
-    #[bpaf(long("height"), argument("PX"), many, hide)]
-    height_str: Vec<String>,
+  #[bpaf(long("height"), argument("PX"), many, hide)]
+  height_str: Vec<String>,
 
-    #[bpaf(long, argument("PX"), some("You must specify some widths"))]
-    /// Width of a rectangle
-    width: Vec<usize>,
+  #[bpaf(long, argument("PX"), some("You must specify some widths"))]
+  /// Width of a rectangle
+  width: Vec<usize>,
 
-    #[bpaf(long("width"), argument("PX"), many, hide)]
-    width_str: Vec<String>,
+  #[bpaf(long("width"), argument("PX"), many, hide)]
+  width_str: Vec<String>,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

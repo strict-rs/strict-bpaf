@@ -1,26 +1,23 @@
 
 ```no_run
-
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    desert: Option<&'static str>,
+  desert: Option<&'static str>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let desert = ["apple", "banana", "orange", "grape", "strawberry"]
-        .iter()
-        .map(|name| {
-            long(name)
-                .help("Pick one of the options")
-                .req_flag(*name)
-                .boxed()
-        });
-    let desert = choice(desert).optional();
-    construct!(Options { desert }).to_options()
+  let deserts = ["apple", "banana", "orange", "grape", "strawberry"]
+    .iter()
+    .map(|name| long(name).help("Pick one of the options").req_flag(*name).boxed());
+  let desert = choice(deserts).optional();
+  construct!(Options {
+    desert
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

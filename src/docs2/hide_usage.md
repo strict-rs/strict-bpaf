@@ -1,26 +1,24 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    argument: u32,
-    switch: bool,
+  argument: u32,
+  switch:   bool,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let argument = long("argument")
-        .help("important argument")
-        .argument("ARG")
-        .fallback(30);
-    let switch = long("switch")
-        .help("not that important switch")
-        .switch()
-        .hide_usage();
-    construct!(Options { argument, switch }).to_options()
+  let argument = long("argument").help("important argument").argument("ARG").fallback(30);
+  let switch = long("switch").help("not that important switch").switch().hide_usage();
+  construct!(Options {
+    argument,
+    switch
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -28,20 +26,19 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[allow(dead_code)]
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// important argument
-    #[bpaf(fallback(30))]
-    argument: u32,
-    /// not that important switch
-    #[bpaf(hide_usage)]
-    switch: bool,
+  /// important argument
+  #[bpaf(fallback(30))]
+  argument: u32,
+  /// not that important switch
+  #[bpaf(hide_usage)]
+  switch:   bool,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

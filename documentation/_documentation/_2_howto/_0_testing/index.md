@@ -15,7 +15,8 @@ fn test_my_options() {
     let help = options()
         .run_inner(&["--help"])
         .unwrap_err()
-        .unwrap_stdout();
+        .into_stdout()
+        .unwrap();
     let expected_help = "\
 Usage --user=ARG
 <skip>
@@ -37,7 +38,7 @@ fn test_value() {
 cases using a static slice with strings is enough.
 
 Easiest way to consume [`ParseFailure`] for testing purposes is with
-[`ParseFailure::unwrap_stderr`] and [`ParseFailure::unwrap_stdout`] - result will lack any colors
+[`ParseFailure::into_stderr`] and [`ParseFailure::into_stdout`] - result will lack any colors
 even with them enabled which makes testing easier.
 
 Successful result parse produces a value, "failed" parse produces stdout or stderr outputs -

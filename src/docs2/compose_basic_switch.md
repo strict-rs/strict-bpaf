@@ -1,14 +1,16 @@
 
 ```no_run
-use bpaf::*;
+use bpaf::OptionParser;
+use bpaf::Parser as _;
+use bpaf::short;
 
 pub fn options() -> OptionParser<bool> {
-    let simple = short('s').long("simple").switch();
-    simple.to_options()
+  let simple = short('s').long("simple").switch();
+  simple.to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

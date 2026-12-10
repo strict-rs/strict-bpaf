@@ -1,20 +1,17 @@
 //! Consume a named argument with fallback to environment variable
 
-use bpaf::*;
+use std::io;
+use std::io::Write as _;
+use std::process::ExitCode;
 
-#[allow(dead_code)]
-#[derive(Clone, Debug)]
-struct Opts {
-    pub key: String,
-}
+use bpaf::Parser as _;
+use bpaf::long;
 
-pub fn main() {
-    let key = long("key")
-        .env("ACCESS_KEY")
-        .help("access key to use")
-        .argument::<String>("KEY");
+fn main() -> ExitCode {
+  let access_key = long("key")
+    .env("ACCESS_KEY")
+    .help("access key to use")
+    .argument::<String>("KEY");
 
-    let opts = construct!(Opts { key }).to_options().run();
-
-    println!("{:?}", opts);
+  access_key.to_options().run_with(|key| writeln!(io::stdout(), "key: {key}"))
 }

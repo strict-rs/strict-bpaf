@@ -1,31 +1,31 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    name: String,
-}
-
-fn completer(input: &String) -> Vec<(&'static str, Option<&'static str>)> {
-    let names = ["Yuri", "Lupusregina", "Solution", "Shizu", "Entoma"];
-    names
-        .iter()
-        .filter(|name| name.starts_with(input))
-        .map(|name| (*name, None))
-        .collect::<Vec<_>>()
+  name: String,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let name = short('n')
-        .long("name")
-        .help("Specify character's name")
-        .argument("NAME")
-        .complete(completer);
-    construct!(Options { name }).to_options()
+  let name = short('n')
+    .long("name")
+    .help("Specify character's name")
+    .argument("NAME")
+    .complete(|input| {
+      ["Yuri", "Lupusregina", "Solution", "Shizu", "Entoma"]
+        .into_iter()
+        .filter(|name| name.starts_with(input))
+        .map(|name| (name, None))
+        .collect()
+    });
+  construct!(Options {
+    name
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -35,24 +35,24 @@ fn main() {
 ```no_run
 /// suggest completions for the input
 fn completer(input: &String) -> Vec<(&'static str, Option<&'static str>)> {
-    let names = ["Yuri", "Lupusregina", "Solution", "Shizu", "Entoma"];
-    names
-        .iter()
-        .filter(|name| name.starts_with(input))
-        .map(|name| (*name, None))
-        .collect::<Vec<_>>()
+  let names = ["Yuri", "Lupusregina", "Solution", "Shizu", "Entoma"];
+  names
+    .iter()
+    .filter(|name| name.starts_with(input))
+    .map(|name| (*name, None))
+    .collect::<Vec<_>>()
 }
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(short, long, argument("NAME"), complete(completer))]
-    /// Specify character's name
-    name: String,
+  #[bpaf(short, long, argument("NAME"), complete(completer))]
+  /// Specify character's name
+  name: String,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

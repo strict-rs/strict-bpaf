@@ -1,56 +1,73 @@
-use bpaf_cauwugo::opts::{Cauwugo, cauwugo_opts};
+//! Cargo frontend with dynamic completion
+
+use std::env;
+use std::ffi::OsStr;
+use std::ffi::OsString;
+use std::io;
+use std::io::Write as _;
 use std::process::Command;
+use std::process::ExitCode;
 
-fn main() -> std::io::Result<()> {
-    if let Some(first) = std::env::args_os().nth(1) {
-        let supported = first == "--help"
-            || first == "--version"
-            || first == "-V"
-            || first == "add"
-            || first == "build"
-            || first == "check"
-            || first == "clean"
-            || first == "run"
-            || first == "test"
-            || first.to_str().is_some_and(|s| s.starts_with("--bpaf"));
+use bpaf::Args;
+use bpaf::ParseFailure;
+use bpaf::RunFailure;
+use bpaf_cauwugo::CargoArgs as _;
+use bpaf_cauwugo::opts::cauwugo_opts;
+use bpaf_cauwugo::run::passthrough;
 
-        if !supported {
-            let mut cmd = Command::new("cargo");
-            cmd.args(std::env::args_os().skip(1));
+/// Cargo commands and arguments this program can handle
+const SUPPORTED: [&str; 9] = ["--help", "--version", "-V", "add", "build", "check", "clean", "run", "test"];
 
-            let mut child = cmd.spawn()?;
-            if let Some(code) = child.wait()?.code() {
-                std::process::exit(code)
-            } else {
-                return Ok(());
-            }
-        }
+/// Run cargo and exit the same way it does
+fn run_cargo(args: Vec<OsString>) -> io::Result<ExitCode> {
+  let status = Command::new("cargo").args(args).status()?;
+  // there's no code if cargo is stopped by a signal
+  let code = status.code().and_then(|code| u8::try_from(code).ok());
+  Ok(code.map_or(ExitCode::FAILURE, ExitCode::from))
+}
+
+/// Can parser deal with a command line that starts with this?
+#[allow(
+  clippy::single_call_fn,
+  reason = "cargo gets everything this function rejects, including commands from other programs"
+)]
+fn is_supported(first: &OsStr) -> bool {
+  first
+    .to_str()
+    .is_some_and(|word| SUPPORTED.contains(&word) || word.starts_with("--bpaf"))
+}
+
+fn main() -> io::Result<ExitCode> {
+  if env::args_os().nth(1).is_some_and(|first| !is_supported(&first)) {
+    return run_cargo(env::args_os().skip(1).collect());
+  }
+
+  let mut stdout = io::stdout().lock();
+  let opts = match cauwugo_opts().run_inner(Args::current_args()) {
+    Ok(opts) => opts,
+    Err(failure) => {
+      if let (&ParseFailure::Completion(_), Some(completion)) = (&failure, passthrough()) {
+        stdout.write_all(completion.as_bytes())?;
+        return Ok(ExitCode::SUCCESS);
+      }
+      let stopped = RunFailure {
+        written: failure.print_message(100),
+        failure,
+      };
+      return Ok(stopped.exit_code());
     }
+  };
 
-    let opts = cauwugo_opts().run();
-    let mut cmd = Command::new("cargo");
-    match opts.cauwugo {
-        Cauwugo::Add(add) => add.pass_to_cmd(&mut cmd),
-        Cauwugo::Build(build) => build.pass_to_cmd(&mut cmd),
-        Cauwugo::Check(check) => check.pass_to_cmd(&mut cmd),
-        Cauwugo::Clean(clean) => clean.pass_to_cmd(&mut cmd),
-        Cauwugo::Run(run) => run.pass_to_cmd(&mut cmd),
-        Cauwugo::Test(test) => test.pass_to_cmd(&mut cmd),
-        // bench       Run the benchmarks ?
-    }
+  let mut args = Vec::new();
+  opts.cauwugo.pass_to(&mut args);
 
-    if opts.bpaf_verbose {
-        println!("{:?}", cmd);
-    }
+  if opts.bpaf_verbose {
+    writeln!(stdout, "cargo {}", args.join(OsStr::new(" ")).display())?;
+  }
 
-    if opts.bpaf_dry {
-        return Ok(());
-    }
-
-    let mut child = cmd.spawn()?;
-    if let Some(code) = child.wait()?.code() {
-        std::process::exit(code)
-    }
-
-    Ok(())
+  if opts.bpaf_dry {
+    Ok(ExitCode::SUCCESS)
+  } else {
+    run_cargo(args)
+  }
 }

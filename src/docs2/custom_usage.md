@@ -1,35 +1,35 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    binary: Option<String>,
-    package: Option<String>,
+  binary:  Option<String>,
+  package: Option<String>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let binary = short('b')
-        .long("binary")
-        .help("Binary to run")
-        .argument("BIN")
-        .optional()
-        .custom_usage(&[
-            ("--binary", Style::Literal),
-            ("=", Style::Text),
-            ("BINARY", Style::Metavar),
-        ]);
+  let binary = short('b')
+    .long("binary")
+    .help("Binary to run")
+    .argument("BIN")
+    .optional()
+    .custom_usage(&[("--binary", Style::Literal), ("=", Style::Text), ("BINARY", Style::Metavar)]);
 
-    let package = short('p')
-        .long("package")
-        .help("Package to check")
-        .argument("PACKAGE")
-        .optional();
+  let package = short('p')
+    .long("package")
+    .help("Package to check")
+    .argument("PACKAGE")
+    .optional();
 
-    construct!(Options { binary, package }).to_options()
+  construct!(Options {
+    binary,
+    package
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -37,26 +37,22 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-const BINARY_USAGE: &[(&str, Style)] = &[
-    ("--binary", Style::Literal),
-    ("=", Style::Text),
-    ("BINARY", Style::Metavar),
-];
+const BINARY_USAGE: &[(&str, Style)] = &[("--binary", Style::Literal), ("=", Style::Text), ("BINARY", Style::Metavar)];
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// Binary to run
-    #[bpaf(short, long, argument("BIN"), custom_usage(BINARY_USAGE))]
-    binary: Option<String>,
+  /// Binary to run
+  #[bpaf(short, long, argument("BIN"), custom_usage(BINARY_USAGE))]
+  binary: Option<String>,
 
-    /// Package to check
-    #[bpaf(short, long, argument("PACKAGE"))]
-    package: Option<String>,
+  /// Package to check
+  #[bpaf(short, long, argument("PACKAGE"))]
+  package: Option<String>,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

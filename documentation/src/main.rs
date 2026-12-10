@@ -1,22 +1,13 @@
-use std::path::PathBuf;
+//! Generates `src/_documentation.rs` from `documentation/_documentation`
 
-use documentation::*;
+use std::path::Path;
 
-fn main() -> Result<()> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("_documentation");
+use documentation::DocumentationError;
+use documentation::Section;
+use documentation::write_updated;
 
-    let mut res = String::new();
-    let doc = Entry {
-        module: "_documentation".to_owned(),
-        title: title(&root)?,
-        path: root,
-    };
-    walk(&mut res, 0, &doc.path, None, Some(&doc), (None, None))?;
-
-    let target = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .join("src/_documentation.rs");
-    write_updated(res, target)?;
-    Ok(())
+fn main() -> Result<(), DocumentationError> {
+  let package = Path::new(env!("CARGO_MANIFEST_DIR"));
+  let root = Section::read(&package.join("_documentation"))?;
+  write_updated(&root.render(), &package.join("../src/_documentation.rs"))
 }

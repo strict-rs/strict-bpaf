@@ -4,15 +4,13 @@ While you can add flags in a usual way for compression levels using `short(1)`, 
 combined with `req_flag`, you can also parse all of then using [`any`]
 
 ```no_run
+use std::process::ExitCode;
+
 use bpaf::{doc::Style, *};
 
 fn compression() -> impl Parser<usize> {
     any::<isize, _, _>("COMP", |x: isize| {
-        if (-9..=-1).contains(&x) {
-            Some(x.abs().try_into().unwrap())
-        } else {
-            None
-        }
+        (-9..=-1).contains(&x).then(|| x.unsigned_abs())
     })
     .metavar(&[
         ("-1", Style::Literal),
@@ -23,9 +21,7 @@ fn compression() -> impl Parser<usize> {
     .anywhere()
 }
 
-fn main() {
-    let opts = compression().to_options().run();
-
-    println!("{:?}", opts);
+fn main() -> ExitCode {
+    compression().to_options().run_with(|level| println!("{level}"))
 }
 ```

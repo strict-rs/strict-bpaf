@@ -1,158 +1,88 @@
-//! Parsing snippet from cargo-show-asm
-//! Derive + typed fallback + external both with and without name
+//! Smoke test for the minimum supported Rust version, uses both derive and combinatoric API
 
-use bpaf::{Bpaf, Parser, ShellComp, construct, long};
-use std::{convert::Infallible, path::PathBuf};
+use std::io;
+use std::io::Write as _;
+use std::path::PathBuf;
+use std::process::ExitCode;
 
-#[derive(Clone, Debug, Bpaf)]
-#[bpaf(options("asm"))] // derives cargo helper for cargo-asm
-#[allow(clippy::struct_excessive_bools)]
-pub struct Options {
-    #[bpaf(external(parse_manifest_path))]
-    pub manifest_path: PathBuf,
-    /// Custom target directory for generated artifacts
-    #[bpaf(argument("DIR"))]
-    pub target_dir: Option<PathBuf>,
-    /// Package to use if ambigous
-    #[bpaf(long, short, argument("SPEC"))]
-    pub package: Option<String>,
-    #[bpaf(external, optional)]
-    pub focus: Option<Focus>,
-    /// Produce a build plan instead of actually building
-    pub dry: bool,
-    /// Requires Cargo.lock and cache are up to date
-    pub frozen: bool,
-    /// Requires Cargo.lock is up to date
-    pub locked: bool,
-    /// Run without accessing the network
-    pub offline: bool,
-    #[bpaf(external)]
-    pub format: Format,
-    #[bpaf(external, fallback(Syntax::Intel))]
-    pub syntax: Syntax,
-    #[bpaf(external)]
-    pub selected_function: SelectedFunction,
-}
+use bpaf::Bpaf;
+use bpaf::Parser;
+use bpaf::ShellComp;
+use bpaf::construct;
+use bpaf::long;
+use bpaf::positional;
 
 #[derive(Debug, Clone, Bpaf)]
-/// Item to pick from the output
-pub struct SelectedFunction {
-    /// Complete or partial function name to filter
-    #[bpaf(positional("FUNCTION"))]
-    pub function: Option<String>,
-    /// Select nth item from a filtered list
-    #[bpaf(positional("INDEX"), fallback(0))]
-    pub nth: usize,
+#[bpaf(options, version)]
+/// Check that bpaf works
+struct Options {
+  /// Use more features
+  #[bpaf(short, long, fallback(1), display_fallback)]
+  level:  u32,
+  /// Output format
+  #[bpaf(external, fallback(Format::Text))]
+  format: Format,
+  /// Where to look
+  #[bpaf(external(parse_source))]
+  source: Source,
 }
 
-fn parse_manifest_path() -> impl Parser<PathBuf> {
-    long("manifest-path")
-        .help("Path to Cargo.toml")
-        .argument::<PathBuf>("PATH")
-        .complete_shell(ShellComp::File {
-            mask: Some("*.toml"),
-        })
-        .parse(|p| {
-            // cargo-metadata wants to see
-            if p.is_absolute() {
-                Ok(p)
-            } else {
-                std::env::current_dir()
-                    .map(|d| d.join(p))
-                    .and_then(|full_path| full_path.canonicalize())
-            }
-        })
-        .fallback_with(|| std::env::current_dir().map(|x| x.join("Cargo.toml")))
+#[derive(Debug, Clone, Copy, Bpaf)]
+/// Output format
+enum Format {
+  /// Make it readable
+  Text,
+  /// Print the documentation
+  Markdown,
 }
 
-#[derive(Debug, Clone, Bpaf)]
-/// How to render output
-pub struct Format {
-    /// Print interleaved Rust code
-    pub rust: bool,
-
-    #[bpaf(external(color_detection))]
-    pub color: bool,
-
-    /// include full demangled name instead of just prefix
-    pub full_name: bool,
+/// Where to look
+#[derive(Debug, Clone)]
+struct Source {
+  /// Search there for names
+  root:  PathBuf,
+  /// Names to look for
+  names: Vec<String>,
 }
 
-#[derive(Debug, Clone, Bpaf)]
-/// Pick output type
-///
-/// included help
-///
-///
-/// Extended help
-pub enum Syntax {
-    /// Generate assembly using Intel style
-    Intel,
-    /// Generate assembly using AT&T style
-    Att,
-}
-
-fn color_detection() -> impl Parser<bool> {
-    let yes = long("color")
-        .help("Enable color highlighting")
-        .req_flag(true);
-    let no = long("no-color")
-        .help("Disable color highlighting")
-        .req_flag(false);
-    construct!([yes, no]).fallback_with::<_, Infallible>(|| {
-        // we can call for supports-color crate here
-        Ok(true)
+/// Dynamic completion, adjacency and repetition in one parser
+#[allow(
+  clippy::single_call_fn,
+  reason = "a derived parser that calls a combinatoric one is a part of the smoke test"
+)]
+fn parse_source() -> impl Parser<Source> {
+  let root = long("root")
+    .help("Search in this directory")
+    .argument::<PathBuf>("DIR")
+    .complete_shell(&ShellComp::Dir {
+      mask: None
     })
-}
-
-fn comp_examples(prefix: &String) -> Vec<(String, Option<String>)> {
-    // in the actual app we can ask cargo-metadata for this info
-    let examples = ["derive_show_asm", "coreutils", "comonad"];
-    examples
-        .iter()
-        .filter_map(|e| {
-            if e.starts_with(prefix) {
-                Some((e.to_string(), None))
-            } else {
-                None
-            }
-        })
+    .fallback(PathBuf::from("."));
+  let names = positional::<String>("NAME")
+    .help("Name to look for")
+    .complete(|input| {
+      ["alpha", "beta"]
+        .into_iter()
+        .filter(|name| name.starts_with(input))
+        .map(|name| (name, None))
         .collect()
+    })
+    .many();
+  construct!(Source {
+    root,
+    names
+  })
 }
 
-#[derive(Debug, Clone, Bpaf)]
-/// Select artifact to use for analysis
-///
-/// Only one is valid
-pub enum Focus {
-    /// Show results from library code
-    Lib,
-
-    Test(
-        /// Show results from a test
-        #[bpaf(long("test"), argument("TEST"))]
-        String,
+fn main() -> ExitCode {
+  options().run_with(|opts| match opts.format {
+    Format::Text => writeln!(
+      io::stdout(),
+      "level {}: {} in {}",
+      opts.level,
+      opts.source.names.join(", "),
+      opts.source.root.display()
     ),
-
-    Bench(
-        /// Show results from a benchmark
-        #[bpaf(long("bench"), argument("BENCH"))]
-        String,
-    ),
-
-    Example(
-        /// Show results from an example
-        #[bpaf(long("example"), argument("EXAMPLE"), complete(comp_examples))]
-        String,
-    ),
-
-    Bin(
-        /// Show results from a binary
-        #[bpaf(long("bin"), argument("BIN"))]
-        String,
-    ),
-}
-
-fn main() {
-    println!("{:#?}", options().run());
+    Format::Markdown => write!(io::stdout(), "{}", options().render_markdown("legacy")),
+  })
 }

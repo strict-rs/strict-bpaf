@@ -1,17 +1,20 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    number: u32,
+  number: u32,
 }
 pub fn options() -> OptionParser<Options> {
-    let number = long("number").argument::<u32>("N").map(|x| x * 2);
-    construct!(Options { number }).to_options()
+  let number = long("number").argument::<u32>("N").map(|number| number.saturating_mul(2));
+  construct!(Options {
+    number
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -19,19 +22,15 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-fn twice_the_num(n: u32) -> u32 {
-    n * 2
-}
-
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(argument::<u32>("N"), map(twice_the_num))]
-    number: u32,
+  #[bpaf(argument::<u32>("N"), map(|number| number.saturating_mul(2)))]
+  number: u32,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

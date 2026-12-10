@@ -1,23 +1,25 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    argument: u32,
+  argument: u32,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let argument = short('i').argument::<u32>("ARG");
-    construct!(Options { argument })
-        .to_options()
-        .version("3.1415")
-        .descr("This is a short description")
-        .header("It can contain multiple blocks, this block goes before options")
-        .footer("This one goes after")
+  let argument = short('i').argument::<u32>("ARG");
+  construct!(Options {
+    argument
+  })
+  .to_options()
+  .version("3.1415")
+  .descr("This is a short description")
+  .header("It can contain multiple blocks, this block goes before options")
+  .footer("This one goes after")
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -25,7 +27,7 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options, version("3.1415"))]
 /// This is a short description
 ///
@@ -35,12 +37,12 @@ fn main() {
 ///
 /// This one goes after
 pub struct Options {
-    #[bpaf(short('i'))]
-    argument: u32,
+  #[bpaf(short('i'))]
+  argument: u32,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

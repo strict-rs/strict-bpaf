@@ -7,7 +7,7 @@ keywords = ["args", "arguments", "cli", "parser", "parse"]
 authors = [ "Michael Baykov <manpacket@gmail.com>" ]
 readme = "README.md"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/earthlings-dev/bpaf"
+repository = "https://github.com/strict-rs/strict-bpaf"
 rust-version = "1.100"
 publish = false
 
@@ -27,27 +27,24 @@ resolver = "3"
 # Repo crates
 bpaf = { version = "0.10.0", default-features = false, path = "." }
 bpaf_derive = { path = "bpaf_derive", version = "0.10.0" }
-bpaf_cauwugo = { path = "bpaf_cauwugo", version = "0.10.0" }
 comptester = { path = "comptester", version = "0.10.0" }
-documentation = { path = "documentation", version = "0.10.0" }
-docs2 = { path = "docs2", version = "0.10.0" }
 
 # External dependencies
 syn = { version = "3", default-features = false, features = ["full", "visit"] }
 cargo_metadata = "0.23"
-trybuild = { version = "1.0", branch = "strict", git = "https://github.com/strict-rs/strict-trybuild.git"}
-once_cell = "1.21.4"
-proc-macro2 = { version = "1", features = ["span-locations"] , git = "https://github.com/strict-rs/strict-proc-macro.git", branch = "master" }
+trybuild = { version = "1.0.126", path = "../strict-trybuild"}
+strict-test-support = { version = "0.2.0", path = "../strict-standard-rs/crates/strict-test-support"}
+strict-standard = { version = "0.2.0", path = "../strict-standard-rs/crates/strict-standard"}
+thiserror = { version = "2.1.0", path = "../strict-thiserror"}
+proc-macro2 = { version = "1.0.107", features = ["span-locations"], path = "../strict-proc-macro" }
 quote = "1.0.47"
 darling = "0.24"
-pretty_assertions = "1.4"
 vt100 = "0.18"
 ptyprocess = "0.5.0"
-anyhow = "1.0.105"
 shell-words = "1.1.1"
 owo-colors = { version = "4.4", default-features = false }
 supports-color = { version = "3.0" }
-template-stask = { version = "0.5.1", git = "https://github.com/earthlings-dev/template-rs.git", branch = "main"}
+template-stask = { version = "0.6.0", path = "../template-rs/crates/template-stask"}
 
 [workspace.metadata.cauwugo]
 bpaf = true
@@ -56,9 +53,9 @@ bpaf = true
 name = "bpaf"
 version.workspace = true
 edition.workspace = true
-categories = ["command-line-interface"]
-description = "A simple Command Line Argument Parser with parser combinators"
-keywords = ["args", "arguments", "cli", "parser", "parse"]
+categories.workspace = true
+description.workspace = true
+keywords.workspace = true
 authors.workspace = true
 readme = "README.md"
 license.workspace = true
@@ -77,10 +74,16 @@ include = [
 bpaf_derive = { workspace = true, optional = true }
 owo-colors = { workspace = true, optional = true }
 supports-color = { workspace = true, optional = true }
+thiserror.workspace = true
 
 [dev-dependencies]
 bpaf = { workspace = true,  features = ["derive", "extradocs", "autocomplete", "docgen", "batteries", "dull-color"] }
+strict-standard.workspace = true
+strict-test-support = { workspace = true, features = ["snapbox"] }
 trybuild.workspace = true
+
+[lints]
+workspace = true
 
 [package.metadata.docs.rs]
 features = ["unstable-docs"]
@@ -102,18 +105,30 @@ docgen = []
 # this feature is used for local development to make it easier to generate documentation
 unstable-docs = ["derive", "extradocs", "autocomplete", "batteries", "docgen"]
 
-
-
-
-[patch]
-
-[patch."https://github.com/earthlings-dev/strict-standard-rs.git"]
-[patch."https://github.com/strict-rs/strict-thiserror.git"]
-[patch."https://github.com/strict-rs/strict-trybuild.git"]
 [patch.crates-io]
-"thiserror" = {  version = "2.1.0", git = "https://github.com/strict-rs/strict-thiserror.git", branch = "strict" }
-"trybuild" = {  version = "1.0.117", git = "https://github.com/strict-rs/strict-trybuild.git", branch = "strict" }
-proc-macro2 = { version = "1.0.107", git = "https://github.com/strict-rs/strict-proc-macro.git", branch = "master" }
+thiserror = { version = "2.1.0", path = "../strict-thiserror"}
+trybuild = { version = "1.0.126", path = "../strict-trybuild"}
+proc-macro2 = { version = "1.0.107", path = "../strict-proc-macro"}
+"chrono" = {  version = "0.5.0", path = "../strict-chrono" }
+"lock_api" = {  version = "0.5.0", path = "../parking_lot/lock_api" }
+"logos" = {  version = "0.17.0", path = "../strict-logos" }
+"logos-codegen" = {  version = "0.17.0", path = "../strict-logos/logos-codegen" }
+"logos-derive" = {  version = "0.17.0", path = "../strict-logos/logos-derive" }
+"parking_lot" = {  version = "0.13.0", path = "../parking_lot" }
+"parking_lot_core" = {  version = "0.10.0", path = "../parking_lot/core" }
+"rowan" = {  version = "0.17.0", path = "../strict-rowan" }
+"taplo" = {  version = "0.16.0", path = "../strict-taplo/crates/taplo" }
+"thiserror-impl" = {  version = "2.1.0", path = "../strict-thiserror/impl" }
+
+[patch."https://github.com/strict-rs/strict-bpaf.git"]
+bpaf = { path = "." }
+bpaf_cauwugo = { path = "bpaf_cauwugo" }
+bpaf_derive = { path = "bpaf_derive" }
+comptester = { path = "comptester" }
+docs2 = { path = "docs2" }
+documentation = { path = "documentation" }
+legacy = { path = "legacy" }
+
 [workspace.lints]
 [workspace.lints.clippy]
 absolute_paths                           = "deny"

@@ -1,30 +1,27 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    release: bool,
-    binary: String,
+  release: bool,
+  binary:  String,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let release = short('r')
-        .long("release")
-        .help("Perform actions in release mode")
-        .switch();
+  let release = short('r').long("release").help("Perform actions in release mode").switch();
 
-    let binary = short('b')
-        .long("binary")
-        .help("Use this binary")
-        .argument("BIN");
+  let binary = short('b').long("binary").help("Use this binary").argument("BIN");
 
-    construct!(Options { release, binary })
-        .to_options()
-        .usage("Usage: my_program [--release] [--binary=BIN] ...")
+  construct!(Options {
+    release,
+    binary
+  })
+  .to_options()
+  .usage("Usage: my_program [--release] [--binary=BIN] ...")
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -32,19 +29,19 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options, usage("Usage: my_program [--release] [--binary=BIN] ..."))]
 pub struct Options {
-    #[bpaf(short, long)]
-    /// Perform actions in release mode
-    release: bool,
-    #[bpaf(short, long, argument("BIN"))]
-    /// Use this binary
-    binary: String,
+  #[bpaf(short, long)]
+  /// Perform actions in release mode
+  release: bool,
+  #[bpaf(short, long, argument("BIN"))]
+  /// Use this binary
+  binary:  String,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

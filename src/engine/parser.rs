@@ -1,0 +1,1061 @@
+//! Parser trait and functions that create parsers.
+
+use std::fmt::Display;
+use std::marker::PhantomData;
+use std::ops::Bound;
+use std::ops::RangeBounds;
+use std::str::FromStr;
+
+#[cfg(doc)]
+use super::args::Args;
+use super::args::State;
+use super::buffer::Doc;
+use super::buffer::MetaInfo;
+use super::buffer::Style;
+#[cfg(feature = "autocomplete")]
+use super::complete_shell::CompleteShell;
+#[cfg(feature = "autocomplete")]
+use super::complete_shell::ShellComp;
+use super::cx::Cx;
+use super::error::Error;
+use super::error::RunFailure;
+use super::from_os_str::parse_os_str;
+use super::info::Info;
+use super::info::OptionParser;
+use super::meta::Meta;
+use super::params::Anything;
+use super::params::Name;
+use super::params::Named;
+use super::params::Positional;
+use super::structs::Alt;
+#[cfg(feature = "autocomplete")]
+use super::structs::Complete;
+use super::structs::Count;
+use super::structs::Fail;
+use super::structs::Fallback;
+use super::structs::FallbackWith;
+use super::structs::GroupHelp;
+use super::structs::Guard;
+use super::structs::Hide;
+use super::structs::Last;
+use super::structs::Many;
+use super::structs::Map;
+use super::structs::Optional;
+use super::structs::Parsed;
+use super::structs::ParsedCx;
+use super::structs::Pure;
+use super::structs::PureWith;
+use super::structs::Usage;
+use super::structs::WithGroupHelp;
+
+/// Simple or composed argument parser
+///
+/// # Overview
+///
+/// It's best to think of an object implementing [`Parser`] trait as a container with a value inside
+/// that is composable with other `Parser` containers using [`construct!`] and the only way to
+/// extract this value is by transforming it to [`OptionParser`] with [`to_options`](Parser::to_options) and running it
+/// with [`run_with`](OptionParser::run_with). At which point your program either gets the value or `bpaf` prints a message
+/// describing a problem (missing argument, validation failure, user requested help, etc) and the
+/// program doesn't run. In both cases you get the exit code to return from `main`.
+///
+/// Every constructor (such as [`short`] or [`positional`]) and every combinator (such as [`many`](Parser::many) or
+/// [`map`](Parser::map)) returns some [`Cx<…>`](Cx): a builder that becomes a `Parser` once it holds a finished value.
+/// You rarely name these types — chain methods, combine several finished parsers with
+/// [`construct!`], then call [`to_options`](Parser::to_options) to get something you can run.
+///
+/// Values inside can be of any type for as long as they implement `Debug`, `Clone` and there are no
+/// lifetimes other than static.
+///
+/// When consuming the values you can jump straight to a value that implements [`FromStr`] trait and
+/// then transform it into something that your program would use. Alternatively, you can consume
+/// either `String` or `OsString` and parse that by hand. It's better to perform as much parsing and
+/// validation inside the `Parser` as possible so the program itself gets strictly typed and correct
+/// value while the user gets immediate feedback on what's wrong with the arguments they pass.
+///
+/// Order of operations matters, each subsequent parser gets the output of the earlier one. Both
+/// parsers `a` and `b` would consume multiple numeric values, each less than 10, but `a` validates
+/// a single value and then consumes multiple of them already validated, while `b` first consumes
+/// and then performs validation. The former approach is usually more readable.
+/// ```rust
+/// # use bpaf::*;
+/// # fn simple() {
+/// let a = short('a')
+///   .argument::<usize>("N")
+///   .guard(|&a| a < 10, "`a` must be below 10")
+///   .many();
+/// let b = short('b')
+///   .argument::<usize>("N")
+///   .many()
+///   .guard(|bs| bs.iter().all(|&b| b < 10), "`b` must be below 10");
+/// # }
+/// ```
+///
+/// The same logic applies to derive API - the current type depends on the order of annotations:
+/// ```rust
+/// # use bpaf::*;
+/// # fn less_than_10(a: &usize) -> bool { true }
+/// # fn all_less_than_10(a: &Vec<usize>) -> bool { true }
+/// #[derive(Bpaf, Debug, Clone)]
+/// struct Simple {
+///   #[bpaf(argument("N"), guard(less_than_10, "`a` must be below 10"), many)]
+///   a: Vec<usize>,
+///   #[bpaf(argument("N"), many, guard(all_less_than_10, "`b` must be below 10"))]
+///   b: Vec<usize>,
+/// }
+/// ```
+///
+/// For example suppose your program needs the user to specify dimensions of a rectangle, with sides
+/// being 1..20 units long and the total area must not exceed 200 units square. A parser that
+/// consumes it might look like this:
+///
+/// ```rust
+/// # use bpaf::*;
+/// #[derive(Debug, Copy, Clone)]
+/// struct Rectangle {
+///   width:  u32,
+///   height: u32,
+/// }
+///
+/// fn rectangle() -> impl Parser<Rectangle> {
+///   let invalid_size = "Sides of a rectangle must be 1..20 units long";
+///   let invalid_area = "Area of a rectangle must not exceed 200 units square";
+///   let width = long("width")
+///     .help("Width of the rectangle")
+///     .argument::<u32>("PX")
+///     .guard(|&x| 1 <= x && x <= 10, invalid_size);
+///   let height = long("height")
+///     .help("Height of the rectangle")
+///     .argument::<u32>("PX")
+///     .guard(|&x| 1 <= x && x <= 10, invalid_size);
+///   construct!(Rectangle {
+///     width,
+///     height
+///   })
+///   .guard(|&r| r.width * r.height <= 400, invalid_area)
+/// }
+/// ```
+///
+///
+/// # Derive specific considerations
+///
+/// Every method defined on this trait belongs to the `postprocessing` section of the field
+/// annotation. `bpaf` would try to figure out what chain to use for as long as there are no options
+/// changing the type: you can use [`fallback`](Parser::fallback), [`fallback_with`](Parser::fallback_with), [`guard`](Parser::guard), [`hide`](Parser::hide) and [`group_help`](Parser::group_help) but
+/// not the rest of them.
+///
+/// ```rust
+/// # use bpaf::*;
+/// #[derive(Debug, Clone, Bpaf)]
+/// struct Options {
+///   // no annotation at all - `bpaf` inserts implicit `argument` and gets the right type
+///   number_1: u32,
+///
+///   // fallback isn't changing the type so `bpaf` still handles it
+///   #[bpaf(fallback(42))]
+///   number_2: u32,
+///
+///   // `bpaf` inserts implicit `argument`, `optional` and the right type
+///   number_3: Option<u32>,
+///
+///   // fails to compile: you need to specify `argument`
+///   // #[bpaf(optional)]
+///   // number_4: Option<u32>,
+///   #[bpaf(argument("N"), optional)]
+///   number_5: Option<u32>,
+///
+///   // explicit consumer and a full postprocessing chain
+///   #[bpaf(argument::<u32>("N"), optional)]
+///   number_6: Option<u32>,
+/// }
+/// ```
+#[diagnostic::on_unimplemented(
+  message = "`{Self}` is not a finished parser yet",
+  label = "incomplete parser",
+  note = "pick a consumer to finish a named builder: `.switch()`, `.flag(present, absent)`, `.req_flag(present)`, or \
+          `.argument::<T>(\"METAVAR\")`; compose finished parsers with `construct!`"
+)]
+pub trait Parser<T> {
+  /// Evaluate inner function
+  ///
+  /// Mostly internal implementation details, you can try using it to test your parsers
+  // it's possible to move this function from the trait to the structs but having it
+  // in the trait ensures the composition always works
+  #[doc(hidden)]
+  fn eval(&self, args: &mut State) -> Result<T, Error>;
+
+  /// Included information about the parser
+  ///
+  /// Mostly internal implementation details, you can try using it to test your parsers
+  // it's possible to move this function from the trait to the structs but having it
+  // in the trait ensures the composition always works
+  #[doc(hidden)]
+  fn meta(&self) -> Meta;
+
+  // change shape
+  // {{{ many
+  /// Consume zero or more items from a command line and collect them into a [`Vec`]
+  ///
+  /// `many` preserves any parsing failures and propagates them outwards, with an extra [`catch`](Cx)
+  /// statement you can instead stop at the first value that failed to parse and ignore it and all
+  /// the subsequent ones.
+  ///
+  /// `many` will collect at most one result that does not consume anything from the argument
+  /// list allowing using it in combination with any parsers with a fallback. After the first
+  /// one, it will keep collecting the results as long as they consume something.
+  ///
+  /// For derive usage `bpaf` would insert implicit `many` when the resulting type is a vector.
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/many.md"))]
+  /// # See also
+  /// [`some`](Parser::some) also collects results to a vector but requires at least one element to succeed,
+  /// [`collect`](Parser::collect) collects results into a [`FromIterator`] structure
+  #[must_use]
+  fn many(self) -> Cx<Many<Self, Vec<T>, T>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(Many::bounded(self, 0, u32::MAX, ""))
+  }
+  // }}}
+
+  // {{{ collect
+  /// Transform parser into a collection parser
+  ///
+  /// A generic variant of [`many`](Parser::many), instead of collecting into a vector it collects into any
+  /// collection that implements [`FromIterator`] trait
+  ///
+  /// `collect` preserves any parsing failures and propagates them outwards, with extra [`catch`](Cx)
+  /// statement you can instead stop at the first value that failed to parse and ignore it and all
+  /// the subsequent ones.
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/collect.md"))]
+  /// `collect` will collect at most one result that does not consume anything from the argument
+  /// list allowing using it in combination of any parsers with a fallback. After the first one
+  /// it will keep collecting the results as long as they consume something.
+  #[must_use]
+  fn collect<C>(self) -> Cx<Many<Self, C, T>>
+  where
+    C: FromIterator<T>,
+    Self: Sized + Parser<T>,
+  {
+    Cx(Many::bounded(self, 0, u32::MAX, ""))
+  }
+  // }}}
+
+  // {{{ some
+  /// Consume one or more items from a command line and collect them into a [`Vec`]
+  ///
+  /// Takes a string used as an error message if there are no specified parameters
+  ///
+  /// `some` preserves any parsing failures and propagates them outwards, with an extra [`catch`](Cx)
+  /// statement you can instead stop at the first value that failed to parse and ignore it and all
+  /// the subsequent ones.
+  ///
+  /// `some` will collect at most one result that does not consume anything from the argument
+  /// list allowing using it in combination with any parsers with a fallback. After the first
+  /// one, it will keep collecting the results as long as they consume something.
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/some.md"))]
+  /// # See also
+  /// [`many`](Parser::many) also collects results to a vector but succeeds with no matching values. [`collect`](Parser::collect)
+  /// collects results into a [`FromIterator`] structure
+  #[must_use]
+  fn some(self, message: &'static str) -> Cx<Many<Self, Vec<T>, T>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(Many::bounded(self, 1, u32::MAX, message))
+  }
+  // }}}
+
+  /// Consume at most `at_most` items from a command line and collect them into a [`Vec`]
+  ///
+  /// A bounded variant of [`many`](Parser::many) that stops after `at_most` successes.
+  #[must_use]
+  fn take(self, at_most: u32) -> Cx<Many<Self, Vec<T>, T>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(Many::bounded(self, 0, at_most, ""))
+  }
+
+  /// Consume at least `at_least` items from a command line and collect them into a [`Vec`]
+  ///
+  /// Takes a string used as the error message when fewer than `at_least` items are available.
+  #[must_use]
+  fn at_least(self, at_least: u32, message: &'static str) -> Cx<Many<Self, Vec<T>, T>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(Many::bounded(self, at_least, u32::MAX, message))
+  }
+
+  /// Consume a number of items inside `range` and collect them into a [`Vec`]
+  ///
+  /// Takes a string used as the error message when fewer than the range's lower bound are
+  /// available.
+  #[must_use]
+  fn in_range(self, range: impl RangeBounds<u32>, message: &'static str) -> Cx<Many<Self, Vec<T>, T>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    let at_least = match range.start_bound() {
+      Bound::Included(&n) => n,
+      Bound::Excluded(&n) => n.saturating_add(1),
+      Bound::Unbounded => 0,
+    };
+    let at_most = match range.end_bound() {
+      Bound::Included(&n) => n,
+      Bound::Excluded(&n) => n.saturating_sub(1),
+      Bound::Unbounded => u32::MAX,
+    };
+    Cx(Many::bounded(self, at_least, at_most, message))
+  }
+
+  // {{{ optional
+  /// Turn a required argument into an optional one
+  ///
+  /// `optional` converts any missing items into `None` and passes the remaining parsing failures
+  /// untouched. With an extra [`catch`](Cx) statement, you can handle those failures too.
+  ///
+  /// # Derive usage
+  ///
+  /// By default, `bpaf` would automatically use optional for fields of type `Option<T>`, for as
+  /// long as it's not prevented from doing so by present postprocessing options. But it's also
+  /// possible to specify it explicitly.
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/optional.md"))]
+  ///
+  #[must_use]
+  fn optional(self) -> Cx<Optional<Self>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(Optional {
+      inner: self, catch: false
+    })
+  }
+  // }}}
+
+  /// Count how many times the inner parser succeeds, and return that number.
+  ///
+  /// When you are dealing with a parser that can succeed without consuming anything from a
+  /// command line - `bpaf` will count first such success as well.
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/count.md"))]
+  #[must_use]
+  fn count(self) -> Cx<Count<Self, T>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(Count {
+      inner: self,
+      ctx:   PhantomData,
+    })
+  }
+
+  /// Apply the inner parser as many times as it succeeds, return the last value
+  ///
+  /// You can use this to allow users to pick contradicting options
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/last.md"))]
+  #[must_use]
+  fn last(self) -> Cx<Last<Self>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(Last {
+      inner: self
+    })
+  }
+
+  // parse
+  // {{{ parse
+  /// Apply a failing transformation to a contained value
+  ///
+  /// Transformation preserves the present/absent state of the value: to parse an optional value
+  /// you can either first try to `parse` it and then mark it as [`optional`](Parser::optional) or first deal with the
+  /// optionality and then parse a value wrapped in [`Option`]. In most cases the former approach
+  /// is more concise.
+  ///
+  /// Similarly, it is possible to parse multiple items with [`many`](Parser::many) or [`some`](Parser::some) by either parsing a
+  /// single item first and then turning it into a [`Vec`] or collecting them into a [`Vec`] first
+  /// and then parsing the whole vector. The former approach is more concise.
+  ///
+  /// This is a most general of transforming parsers and you can express [`map`](Parser::map) and [`guard`](Parser::guard) in
+  /// terms of it.
+  ///
+  /// Examples are a bit artificial, to parse a value from a string you can specify the type
+  /// directly in the `argument`'s turbofish and then apply `map`.
+  ///
+  /// # Derive usage:
+  /// `parse` takes a single parameter: function name to call. Function type should match
+  /// parameter `F` used by `parse` in combinatoric API.
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/parse.md"))]
+  ///
+  #[must_use]
+  fn parse<F, R, E>(self, f: F) -> ParsedCx<T, Self, F, E, R>
+  where
+    Self: Sized + Parser<T>,
+    F: Fn(T) -> Result<R, E>,
+    E: ToString,
+  {
+    Cx(Parsed {
+      inner:    self,
+      parse_fn: f,
+      ctx:      PhantomData,
+    })
+  }
+  // }}}
+
+  // {{{ map
+  /// Apply a pure transformation to a contained value
+  ///
+  /// A common case of the [`parse`](Parser::parse) method, exists mostly for convenience.
+  ///
+  /// # Derive usage:
+  /// The `map` takes a single parameter: function name to call. This function should transform
+  /// the value produced by the parser into a new value of the same or different type.
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/map.md"))]
+  ///
+  fn map<F, R>(self, map: F) -> Cx<Map<T, Self, F, R>>
+  where
+    Self: Sized + Parser<T>,
+    F: Fn(T) -> R + 'static,
+  {
+    Cx(Map {
+      inner:   self,
+      mapping: map,
+      ctx:     PhantomData,
+    })
+  }
+  // }}}
+
+  // {{{ guard
+  /// Validate or fail with a message
+  ///
+  /// If the value doesn't satisfy the constraint - the parser fails with the specified error
+  /// message.
+  ///
+  /// # Derive usage
+  /// Derive variant of the `guard` takes a function name instead of a closure, mostly to keep
+  /// things clean. The second argument can be either a string literal or a constant name for a
+  /// static [`str`].
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/guard.md"))]
+  ///
+  #[must_use]
+  fn guard<F>(self, check: F, message: &'static str) -> Cx<Guard<Self, F>>
+  where
+    Self: Sized + Parser<T>,
+    F: Fn(&T) -> bool,
+  {
+    Cx(Guard {
+      inner: self,
+      check,
+      message,
+    })
+  }
+  // }}}
+
+  // combine
+  // {{{ fallback
+  /// Use this value as default if the value isn't present on a command line
+  ///
+  /// Parser would still fail if the value is present but failure comes from some transformation
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/dis_fallback.md"))]
+  /// # See also
+  /// [`fallback_with`](Parser::fallback_with) would allow to try to fallback to a value that comes from a failing
+  /// computation such as reading a file. By default, the fallback value will not be shown in the
+  /// `--help` output; you can change that by using [`display_fallback`](Cx), [`debug_fallback`](Cx), or
+  /// [`format_fallback`](Cx).
+  #[must_use]
+  fn fallback(self, fallback: T) -> Cx<Fallback<Self, T>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(Fallback {
+      inner:     self,
+      value:     fallback,
+      value_str: String::new(),
+    })
+  }
+  // }}}
+
+  // {{{ fallback_with
+  /// Use value produced by this function as default if the value isn't present
+  ///
+  /// Would still fail if the value is present but failure comes from some earlier transformation
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/dis_fallback_with.md"))]
+  /// # See also
+  /// [`fallback`](Parser::fallback) implements similar logic except that failures aren't expected. By default, the
+  /// fallback value will not be shown in the `--help` output; you can change that by using
+  /// [`display_fallback`](Cx), [`debug_fallback`](Cx), or [`format_fallback`](Cx).
+  #[must_use]
+  fn fallback_with<F, E>(self, fallback: F) -> Cx<FallbackWith<T, Self, F, E>>
+  where
+    Self: Sized + Parser<T>,
+    F: Fn() -> Result<T, E>,
+    E: ToString,
+  {
+    Cx(FallbackWith {
+      inner: self,
+      fallback,
+      value_str: String::new(),
+      ctx: PhantomData,
+    })
+  }
+  // }}}
+
+  // misc
+  // {{{ hide
+  /// Ignore this parser during any sort of help generation
+  ///
+  /// Best used for optional parsers or parsers with a defined fallback, usually for implementing
+  /// backward compatibility or hidden aliases
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/hide.md"))]
+  ///
+  fn hide(self) -> Cx<Hide<Self>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(Hide {
+      inner: self
+    })
+  }
+  // }}}
+
+  /// Ignore this parser when generating a usage line
+  ///
+  /// Parsers hidden from usage will still show up in the available arguments list. Best used on
+  /// optional things that augment the main application functionality but not define it.
+  /// Alternatively, you can use [`custom_usage`](Parser::custom_usage) to replace a single option or a group of them with
+  /// some other text.
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/hide_usage.md"))]
+  #[must_use]
+  fn hide_usage(self) -> Cx<Usage<Self>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(Usage {
+      inner: self,
+      usage: Doc::default(),
+    })
+  }
+
+  /// Customize how this parser looks like in the usage line
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/custom_usage.md"))]
+  #[must_use]
+  fn custom_usage<M>(self, usage: M) -> Cx<Usage<Self>>
+  where
+    M: Into<Doc>,
+    Self: Sized + Parser<T>,
+  {
+    Cx(Usage {
+      inner: self,
+      usage: usage.into(),
+    })
+  }
+
+  // {{{ group_help
+  /// Attach a help message to a complex parser
+  ///
+  /// `bpaf` inserts the group help message before the block with all the fields from the inner
+  /// parser and an empty line after the block.
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/group_help.md"))]
+  fn group_help<M: Into<Doc>>(self, message: M) -> Cx<GroupHelp<Self>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(GroupHelp {
+      inner:   self,
+      message: message.into(),
+    })
+  }
+  // }}}
+
+  /// Make a help message for a complex parser from its [`MetaInfo`]
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/with_group_help.md"))]
+  fn with_group_help<F>(self, f: F) -> Cx<WithGroupHelp<Self, F>>
+  where
+    Self: Sized + Parser<T>,
+    F: Fn(MetaInfo<'_>) -> Doc,
+  {
+    Cx(WithGroupHelp {
+      inner: self, title: f
+    })
+  }
+
+  // {{{ comp
+  /// Dynamic shell completion
+  ///
+  /// Allows to generate autocompletion information for the shell. Completer places generated input
+  /// in place of metavar placeholders, so running `completer` on something that doesn't have a
+  /// [`positional`] or an [`argument`](Cx::argument) doesn't make much sense.
+  ///
+  /// Takes a function as a parameter that tries to complete partial input to a full one with an
+  /// optional description. `bpaf` would substitute a current positional item or an argument with an
+  /// empty string if a value isn't available yet so it's best to run `complete` where parsing can't
+  /// fail: right after [`argument`](Cx::argument) or [`positional`], but this isn't enforced.
+  ///
+  /// # Example
+  /// ```console
+  /// $ app --name L<TAB>
+  /// $ app --name Lupusregina _
+  /// ```
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/complete.md"))]
+  /// ## A simple example
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/simple_dynamic.md"))]
+  /// ## More detailed example
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/derive_show_asm.md"))]
+  ///
+  #[cfg(feature = "autocomplete")]
+  fn complete<M, F>(self, op: F) -> Cx<Complete<Self, F>>
+  where
+    M: Into<String>,
+    F: Fn(&T) -> Vec<(M, Option<M>)>,
+    Self: Sized + Parser<T>,
+  {
+    Cx(Complete {
+      inner: self,
+      op,
+      group: None,
+    })
+  }
+  // }}}
+
+  // {{{
+  /// Static shell completion
+  ///
+  /// Allows to ask existing shell completion to provide some information such as a file or
+  /// directory names or pass through existing shell completion scripts, see [`ShellComp`] for
+  /// accessible functionality
+  ///
+  /// Places function calls in place of metavar placeholder, so running `complete_shell` on
+  /// something that doesn't have a [`positional`] or [`argument`](Cx::argument) doesn't make much sense.
+  ///
+  /// # Example
+  /// ```console
+  /// $ app --output C<TAB>
+  /// $ app --output Cargo.toml _
+  /// ```
+  ///
+  /// # Combinatoric usage
+  /// ```rust
+  /// # use bpaf::*;
+  /// fn output() -> impl Parser<String> {
+  ///   long("output")
+  ///     .help("Cargo.toml file to use as output")
+  ///     .argument("OUTPUT")
+  ///     .complete_shell(&ShellComp::File {
+  ///       mask: Some("*.toml"),
+  ///     })
+  /// }
+  /// ```
+  ///
+  /// # Derive usage
+  /// ```rust
+  /// # use bpaf::*;
+  /// #[derive(Debug, Clone, Bpaf)]
+  /// struct Options {
+  ///   /// Cargo.toml file to use as output
+  ///   #[bpaf(argument("OUTPUT"), complete_shell(&ShellComp::File { mask: Some("*.toml") }))]
+  ///   output: String,
+  /// }
+  /// ```
+  ///
+  /// For multiple file types correct mask syntax is `"*.(toml|md)"`.
+  #[cfg(feature = "autocomplete")]
+  fn complete_shell(self, op: &ShellComp) -> Cx<CompleteShell<Self>>
+  where
+    Self: Sized + Parser<T>,
+  {
+    Cx(CompleteShell {
+      inner: self, op: *op
+    })
+  }
+  // }}}
+
+  // consume
+  // {{{ to_options
+  /// Transform `Parser` into [`OptionParser`] to get ready to [run](OptionParser::run_with) it
+  ///
+  ///
+  /// # Derive usage
+  /// Add a top-level `options` annotation to generate [`OptionParser`] instead of default
+  /// [`Parser`].
+  ///
+  /// In addition to `options` annotation, you can also specify either `version` or
+  /// `version(value)` annotation. The former uses version from `cargo`, later uses the specified
+  /// value which should be an expression of type `&'static str`, see [`version`](OptionParser::version).
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/to_options.md"))]
+  /// # See also
+  /// There's some methods implemented on [`OptionParser`] directly to customize the appearance
+  fn to_options(self) -> OptionParser<T>
+  where
+    Self: Sized + Parser<T> + 'static,
+  {
+    OptionParser {
+      info:  Info::default(),
+      inner: Box::new(self),
+    }
+  }
+  // }}}
+
+  /// Finalize and run the parser
+  ///
+  /// Generally, you'd want to use [`Parser::to_options`] to finalize the parser and
+  /// [`OptionParser::run_with`] to run it together with the program. This is a shortcut for
+  /// [`OptionParser::run`] that works for simple cases:
+  ///
+  /// ```no_run
+  /// use std::process::ExitCode;
+  ///
+  /// # use bpaf::*;
+  /// fn main() -> ExitCode {
+  ///   match short('n').long("name").argument::<String>("USER").run() {
+  ///     Ok(name) => {
+  ///       // do things with name
+  ///       # drop(name);
+  ///       ExitCode::SUCCESS
+  ///     }
+  ///     Err(failure) => failure.exit_code(),
+  ///   }
+  /// }
+  /// ```
+  ///
+  /// # Errors
+  ///
+  /// Same as [`OptionParser::run`]
+  fn run(self) -> Result<T, RunFailure>
+  where
+    Self: Sized + Parser<T> + 'static,
+  {
+    self.to_options().run()
+  }
+
+  /// Create a boxed representation for a parser
+  ///
+  /// The boxed parser doesn't expose internal representation in its type and allows to return
+  /// of different parsers in different conditional branches
+  ///
+  /// You can create it with a single argument `construct` macro or by using `boxed` annotation
+  #[cfg_attr(not(doctest), doc = include_str!("../docs2/boxed.md"))]
+  fn boxed(self) -> Box<dyn Parser<T>>
+  where
+    Self: Sized + Parser<T> + 'static,
+  {
+    Box::new(self)
+  }
+}
+
+/// Parser that produces a fixed value
+///
+/// This parser produces `T` without consuming anything from the command line, which can be useful
+/// with [`construct!`]. As with any parsers, `T` should be `Clone` and `Debug`.
+///
+/// Both `pure` and [`pure_with`] are designed to put values into structures, to generate fallback
+/// you should be using [`fallback`](Parser::fallback) and [`fallback_with`](Parser::fallback_with).
+///
+/// See also [`pure_with`] for a pure computation that can fail.
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/pure.md"))]
+#[must_use]
+pub const fn pure<T>(constant: T) -> Cx<Pure<T>> {
+  Cx(Pure(constant))
+}
+
+/// Wrap a calculated value into a `Parser`
+///
+/// This parser represents a possibly failing equivalent to [`pure`]. It produces `T` by invoking
+/// the provided callback without consuming anything from the command line, which can be useful with
+/// [`construct!`]. As with any parsers, `T` should be `Clone` and `Debug`.
+///
+/// Both [`pure`] and `pure_with` are designed to put values into structures, to generate fallback
+/// you should be using [`fallback`](Parser::fallback) and [`fallback_with`](Parser::fallback_with).
+///
+/// See also [`pure`] for a pure computation that can't fail.
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/pure_with.md"))]
+pub const fn pure_with<T, F, E>(make: F) -> Cx<PureWith<T, F, E>>
+where
+  F: Fn() -> Result<T, E>,
+  E: ToString,
+{
+  Cx(PureWith(make))
+}
+
+/// Fail with a fixed error message
+///
+/// This parser produces `T` of any type but instead of producing it when asked - it fails with a
+/// custom error message. Can be useful for creating custom logic
+///
+/// # Combinatoric usage
+/// ```rust
+/// # use bpaf::*;
+/// fn must_agree() -> impl Parser<()> {
+///   let a = long("accept").req_flag(());
+///   let no_a = fail("You must accept the license agreement with --agree before proceeding");
+///   construct!([a, no_a])
+/// }
+/// ```
+///
+/// # Example
+/// ```console
+/// $ app
+/// // exits with "You must accept the license agreement with --agree before proceeding"
+/// $ app --agree
+/// // succeeds
+/// ```
+#[must_use]
+#[allow(
+  clippy::single_call_fn,
+  reason = "a parser that always fails is a building block for user defined logic"
+)]
+pub const fn fail<T>(msg: &'static str) -> Cx<Fail<T>> {
+  Cx(Fail {
+    message: msg,
+    ctx:     PhantomData,
+  })
+}
+
+/// Parse a [`flag`](Cx::flag)/[`switch`](Cx::switch)/[`argument`](Cx::argument) that has a short name
+///
+/// You can chain multiple [`short`](Cx), [`long`](Cx) and [`env`](Cx) for multiple names. You can specify multiple
+/// names of the same type, `bpaf` would use items past the first one as hidden aliases.
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/short_long_env.md"))]
+#[must_use]
+pub fn short(short: char) -> Cx<Named> {
+  Cx(Named::from(Name::Short(short)))
+}
+
+/// Parse a [`flag`](Cx::flag)/[`switch`](Cx::switch)/[`argument`](Cx::argument) that has a long name
+///
+/// You can chain multiple [`short`](Cx), [`long`](Cx) and [`env`](Cx) for multiple names. You can specify multiple
+/// names of the same type, `bpaf` would use items past the first one as hidden aliases.
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/short_long_env.md"))]
+#[must_use]
+pub fn long(long: &'static str) -> Cx<Named> {
+  Cx(Named::from(Name::Long(long)))
+}
+
+/// Parse an environment variable
+///
+/// You can chain multiple [`short`](Cx), [`long`](Cx) and [`env`](Cx) for multiple names. You can specify multiple
+/// names of the same type, `bpaf` would use items past the first one as hidden aliases.
+///
+/// For [`flag`](Cx::flag) and [`switch`](Cx::switch) environment variable being present gives the same result as the flag
+/// being present, allowing to implement things like `NO_COLOR` variables:
+///
+/// ```console
+/// $ NO_COLOR=1 app --do-something
+/// ```
+///
+/// If you don't specify a short or a long name - whole argument is going to be absent from the
+/// help message. Use it combined with a named or positional argument to have a hidden fallback
+/// that wouldn't leak sensitive info.
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/short_long_env.md"))]
+#[must_use]
+pub fn env(variable: &'static str) -> Cx<Named> {
+  Cx(Named::from(Name::Env(variable)))
+}
+
+/// Parse a positional argument
+///
+/// For named flags and arguments ordering generally doesn't matter: most programs would understand
+/// `-O2 -v` the same way as `-v -O2`, but for positional items order matters: in *nix
+/// `cat hello world` and `cat world hello` would display contents of the same two files but in a
+/// different order.
+///
+/// When using combinatoric API you can specify the type with turbofish, for parsing types that
+/// don't implement [`FromStr`] you can use consume a `String`/`OsString` first and parse it by
+/// hand.
+/// ```no_run
+/// # use bpaf::*;
+/// fn parse_pos() -> impl Parser<usize> {
+///   positional::<usize>("POS")
+/// }
+/// ```
+///
+/// # Important restriction
+/// To parse positional arguments from a command line you should place parsers for all your named
+/// values before parsers for positional items and commands. In derive API fields parsed as
+/// positional items or commands should be at the end of your `struct`/`enum`. The same rule applies
+/// to parsers with positional fields or commands inside: such parsers should go to the end as well.
+///
+/// Use [`check_invariants`](OptionParser::check_invariants) in your test to ensure correctness.
+///
+/// For example for non-positional `non_pos` and positional `pos` parsers
+/// ```rust
+/// # use bpaf::*;
+/// # let non_pos = || short('n').switch();
+/// # let pos = ||positional::<String>("POS");
+/// let valid = construct!(non_pos(), pos());
+/// let invalid = construct!(pos(), non_pos());
+/// ```
+///
+/// **`bpaf` shows an error about it instead of a help message unless this restriction holds**
+///
+/// Without using `--` `bpaf` would only accept items that don't start with `-` as positional, you
+/// can use [`any`] to work around this restriction.
+///
+/// By default `bpaf` accepts positional items with or without `--` where values permit, you can
+/// further restrict the parser to accept positional items only on the right side of `--` using
+/// [`strict`](Cx::strict).
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/positional.md"))]
+#[must_use]
+pub const fn positional<T>(metavar: &'static str) -> Cx<Positional<T>> {
+  Cx(Positional::new(metavar))
+}
+
+/// Parse a single arbitrary item from a command line
+///
+/// **`any` is designed to consume items that don't fit into the usual [`flag`](Cx::flag)
+/// /[`switch`](Cx::switch)/[`argument`](Cx::argument)/[`positional`]/[`command`](OptionParser::command) classification, in most cases you don't need to
+/// use it**
+///
+/// By default, `any` behaves similarly to [`positional`] so you should be using it near the
+/// rightmost end of the consumer struct and it will only try to parse the first unconsumed item on
+/// the command line. It is possible to lift this restriction by calling [`anywhere`](Cx::anywhere) on the parser.
+///
+/// `check` argument is a function from any type `I` that implements `FromStr` to `T`. Usually this
+/// should be `String` or `OsString`, but feel free to experiment. When running `any` tries to parse
+/// an item on a command line into that `I` and applies the `check` function. If the `check`
+/// succeeds - parser `any` succeeds and produces `T`, otherwise it behaves as if it hasn't seen it.
+/// If `any` works in `anywhere` mode - it will try to parse all other unconsumed items, otherwise,
+/// `any` fails.
+///
+/// # Use `any` to capture the remaining arguments
+/// Normally you would use [`positional`] with [`strict`](Cx::strict) annotation for that, but using any allows
+/// you to blur the boundary between arguments for child process and self process a bit more.
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/any_simple.md"))]
+/// # Use `any` to parse a non standard flag
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/any_switch.md"))]
+/// # Use `any` to parse a non standard argument
+/// Normally `any` would try to display itself as a usual metavariable in the usage line and
+/// generated help, you can customize that with [`metavar`](Cx::metavar) method:
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/any_literal.md"))]
+/// # See also
+/// [`literal`] - a specialized version of `any` that tries to parse a fixed literal
+#[must_use]
+#[allow(
+  clippy::single_call_fn,
+  reason = "this is the public escape hatch for unusual items, `literal` just happens to be built on top of it"
+)]
+pub fn any<I, T, F>(metavar: &str, check: F) -> Cx<Anything<T>>
+where
+  I: FromStr + 'static,
+  F: Fn(I) -> Option<T> + 'static,
+  <I as FromStr>::Err: Display,
+{
+  Cx(Anything {
+    metavar:  Doc::from([(metavar, Style::Metavar)].as_slice()),
+    help:     None,
+    check:    Box::new(move |os| parse_os_str(os).ok().and_then(&check)),
+    anywhere: false,
+  })
+}
+
+/// A specialized version of [`any`] that consumes an arbitrary string
+///
+/// By default `literal` behaves similarly to [`positional`] so you should be using it near the
+/// rightmost end of the consumer struct and it will only try to parse the first unconsumed item on
+/// the command line. It is possible to lift this restriction by calling [`anywhere`](Cx::anywhere) on the parser.
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/any_literal.md"))]
+/// # See also
+/// [`any`] - a generic version of `literal` that uses function to decide if value is to be parsed
+/// or not.
+#[must_use]
+#[allow(
+  clippy::single_call_fn,
+  reason = "users combine literals with their own parsers, `cargo_helper` is one example of that"
+)]
+pub fn literal(expected: &'static str) -> Cx<Anything<()>> {
+  any("", move |typed: String| (typed == expected).then_some(())).metavar([(expected, Style::Literal)].as_slice())
+}
+
+/// Strip a command name if present at the front when used as a `cargo` command
+///
+/// When implementing a cargo subcommand parser needs to be able to skip the first argument which
+/// is always the same as the executable name without `cargo-` prefix. For example if executable
+/// name is `cargo-cmd` so first argument would be `cmd`. `cargo_helper` helps to support both
+/// invocations: with name present when used via cargo and without it when used locally.
+///
+/// You can read the code of this function as this approximate sequence of statements:
+/// 1. Try to parse a string literal that corresponds to a command name
+/// 2. It's okay if it's missing
+/// 3. And don't show anything to the user in `--help` or completion
+/// 4. Parse this word and then everything else as a tuple, return that second item.
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/cargo_helper.md"))]
+#[must_use]
+pub fn cargo_helper<P, T>(cmd: &'static str, parser: P) -> impl Parser<T>
+where
+  P: Parser<T>,
+{
+  let skip = literal(cmd).optional().hide();
+  construct!(skip, parser).map(|(_skipped, parsed)| parsed)
+}
+
+/// Choose between two parsers, [`construct!`](crate::construct!) uses it internally
+#[must_use]
+#[allow(
+  clippy::single_call_fn,
+  reason = "expansions of `construct!` in other crates are the actual callers"
+)]
+pub fn alternative<T>(this: impl Parser<T> + 'static, that: impl Parser<T> + 'static) -> Cx<Alt<T>> {
+  Cx(Alt {
+    this: Box::new(this),
+    that: Box::new(that),
+  })
+}
+
+/// Choose between several parsers specified at runtime, with a caller-supplied message for the
+/// empty-iterator case
+///
+/// Behaves like [`choice`], but instead of the fixed `"Invalid choice usage"` message, an empty
+/// `parsers` iterator folds to a parser that always fails with `empty_message`. Useful when an
+/// empty set is a legitimate runtime state that deserves a domain-specific diagnostic rather than a
+/// generic usage error - for example a registry of plugin commands that is allowed to be empty.
+#[allow(
+  clippy::single_call_fn,
+  reason = "an application picks its own message for an empty list, `choice` keeps the original one"
+)]
+pub fn choice_with<T: 'static>(parsers: impl IntoIterator<Item = Box<dyn Parser<T>>>, empty_message: &'static str) -> impl Parser<T> {
+  parsers
+    .into_iter()
+    .reduce(|this, that| {
+      Box::new(Alt {
+        this,
+        that,
+      })
+    })
+    .unwrap_or_else(|| fail(empty_message).boxed())
+}
+
+/// Choose between several parsers specified at runtime
+///
+/// You can use this function to create multiple parsers that produce the same type of value at a
+/// runtime and let bpaf to pick one that best fits best. This function is designed to work in
+/// Combinatoric API, but you can use it in Derive API with `extern`.
+///
+/// For a custom message in the empty-iterator case, see [`choice_with`].
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/choice.md"))]
+pub fn choice<T: 'static>(parsers: impl IntoIterator<Item = Box<dyn Parser<T>>>) -> impl Parser<T> {
+  choice_with(parsers, "Invalid choice usage")
+}
+
+/// Parse the application name
+///
+/// If you are using [`OptionParser::run`] then it should just work. If you are using some variation
+/// of [`OptionParser::run_inner`] you'll need to set the application name using [`Args::set_name`].
+#[cfg_attr(not(doctest), doc = include_str!("../docs2/appname.md"))]
+#[must_use]
+pub fn appname() -> impl Parser<String> {
+  ParseAppname
+}
+
+/// Parser for the application name
+#[derive(Debug, Copy, Clone)]
+struct ParseAppname;
+
+impl Parser<String> for ParseAppname {
+  fn eval(&self, args: &mut State) -> Result<String, Error> {
+    Ok(args.path.first().cloned().unwrap_or_else(|| String::from("app")))
+  }
+
+  fn meta(&self) -> Meta {
+    Meta::Skip
+  }
+}

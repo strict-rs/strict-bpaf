@@ -1,44 +1,44 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    switch: bool,
-    arg: usize,
-    username: String,
+  switch:   bool,
+  arg:      usize,
+  username: String,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let switch = short('s') // first `short` creates a builder
-        .short('S') // second switch is a hidden alias
-        .long("switch") // visible long name
-        .long("also-switch") // hidden alias
-        .help("Switch with many names")
-        .switch(); // `switch` finalizes the builder
+  let switch = short('s') // first `short` creates a builder
+    .short('S') // second switch is a hidden alias
+    .long("switch") // visible long name
+    .long("also-switch") // hidden alias
+    .help("Switch with many names")
+    .switch(); // `switch` finalizes the builder
 
-    let arg = long("argument") // long is also a builder
-        .short('a')
-        .short('A')
-        .long("also-arg")
-        .help("Argument with names")
-        .argument::<usize>("ARG");
+  let arg = long("argument") // long is also a builder
+    .short('a')
+    .short('A')
+    .long("also-arg")
+    .help("Argument with names")
+    .argument::<usize>("ARG");
 
-    let username = long("user")
-        .short('u')
-        .env("USER1")
-        .help("Custom user name")
-        .argument::<String>("USER");
+  let username = long("user")
+    .short('u')
+    .env("USER1")
+    .help("Custom user name")
+    .argument::<String>("USER");
 
-    construct!(Options {
-        switch,
-        arg,
-        username
-    })
-    .to_options()
+  construct!(Options {
+    switch,
+    arg,
+    username
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -46,22 +46,22 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(short, long, short('S'), long("also-switch"))]
-    /// Switch with many names
-    switch: bool,
-    #[bpaf(short, long("argument"), short('A'), long("also-arg"))]
-    /// Argument with names
-    arg: usize,
-    #[bpaf(short, long("user"), env("USER1"), argument("USER"))]
-    /// Custom user name
-    username: String,
+  #[bpaf(short, long, short('S'), long("also-switch"))]
+  /// Switch with many names
+  switch:   bool,
+  #[bpaf(short, long("argument"), short('A'), long("also-arg"))]
+  /// Argument with names
+  arg:      usize,
+  #[bpaf(short, long("user"), env("USER1"), argument("USER"))]
+  /// Custom user name
+  username: String,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

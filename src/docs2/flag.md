@@ -1,30 +1,31 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    decision: Decision,
+  decision: Decision,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub enum Decision {
-    Yes,
-    No,
+  Yes,
+  No,
 }
 
 fn parse_decision() -> impl Parser<Decision> {
-    long("decision")
-        .help("Positive decision")
-        .flag(Decision::Yes, Decision::No)
+  long("decision").help("Positive decision").flag(Decision::Yes, Decision::No)
 }
 
 pub fn options() -> OptionParser<Options> {
-    let decision = parse_decision();
-    construct!(Options { decision }).to_options()
+  let decision = parse_decision();
+  construct!(Options {
+    decision
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -32,22 +33,22 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// Positive decision
-    #[bpaf(flag(Decision::Yes, Decision::No))]
-    decision: Decision,
+  /// Positive decision
+  #[bpaf(flag(Decision::Yes, Decision::No))]
+  decision: Decision,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub enum Decision {
-    Yes,
-    No,
+  Yes,
+  No,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

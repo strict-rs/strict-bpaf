@@ -1,22 +1,25 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    number: u32,
+  number: u32,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let number = long("number")
-        .argument::<String>("N")
-        // normally you'd use argument::<u32> to get a numeric
-        // value and `map` to double it
-        .parse::<_, _, ParseIntError>(|s| Ok(u32::from_str(&s)? * 2));
-    construct!(Options { number }).to_options()
+  let number = long("number")
+    .argument::<String>("N")
+    // normally you'd use argument::<u32> to get a numeric
+    // value and `map` to double it
+    .parse::<_, _, ParseIntError>(|text| Ok(u32::from_str(&text)?.saturating_mul(2)));
+  construct!(Options {
+    number
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -24,19 +27,15 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-fn twice_the_num(s: String) -> Result<u32, ParseIntError> {
-    Ok(u32::from_str(&s)? * 2)
-}
-
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(argument::<String>("N"), parse(twice_the_num))]
-    number: u32,
+  #[bpaf(argument::<String>("N"), parse(|text| Ok::<_, ParseIntError>(u32::from_str(&text)?.saturating_mul(2))))]
+  number: u32,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

@@ -4,25 +4,37 @@
 //! would be to use a combination of `literal`, `optional` and `hide`.
 //! `bpaf` also provides a helper `cargo_helper` that does exactly this.
 
-use bpaf::*;
+use std::io;
+use std::io::Write as _;
+use std::process::ExitCode;
 
-#[derive(Debug, Clone)]
-#[allow(dead_code)]
+use bpaf::Parser as _;
+use bpaf::construct;
+use bpaf::literal;
+use bpaf::short;
+
+/// Size of a window
+#[derive(Debug, Clone, Copy)]
 struct Opts {
-    width: usize,
-    height: usize,
+  /// Number of columns
+  width:  usize,
+  /// Number of lines
+  height: usize,
 }
 
-fn main() {
-    // defining a parser in a usual way
-    let width = short('w').argument::<usize>("WIDTH").fallback(10);
-    let height = short('h').argument::<usize>("HEIGHT").fallback(10);
-    let parser = construct!(Opts { width, height });
+fn main() -> ExitCode {
+  // defining a parser in a usual way
+  let width = short('w').argument::<usize>("WIDTH").fallback(10);
+  let height = short('h').argument::<usize>("HEIGHT").fallback(10);
+  let parser = construct!(Opts {
+    width,
+    height
+  });
 
-    let cmd = literal("cmd").optional().hide();
-    let combined_parser = construct!(cmd, parser).map(|x| x.1);
+  let cmd = literal("cmd").optional().hide();
+  let combined_parser = construct!(cmd, parser).map(|(_, opts)| opts);
 
-    let opts = combined_parser.to_options().run();
-
-    println!("{:?}", opts);
+  combined_parser
+    .to_options()
+    .run_with(|opts| writeln!(io::stdout(), "{}x{}", opts.width, opts.height))
 }

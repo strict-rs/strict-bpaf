@@ -9,6 +9,8 @@ You can customize the function name with `generate` annotation at the top level:
 
 ```no_run
 # use bpaf::*;
+use std::process::ExitCode;
+
 #[derive(Debug, Clone, Bpaf)]
 #[bpaf(options, generate(my_options))]
 pub struct Options {
@@ -17,8 +19,7 @@ pub struct Options {
 }
 
 
-fn main() {
-    let opts = my_options().run();
-    println!("{:?}", opts);
+fn main() -> ExitCode {
+    my_options().run_with(|opts| println!("{opts:?}"))
 }
 ```

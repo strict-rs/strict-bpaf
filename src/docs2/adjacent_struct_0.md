@@ -1,42 +1,49 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Options {
-    point: Vec<Point>,
-    rotate: bool,
+  point:  Vec<Point>,
+  rotate: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 struct Point {
-    point: (),
-    x: usize,
-    y: usize,
-    z: f64,
+  start: (),
+  x:     usize,
+  y:     usize,
+  z:     f64,
 }
 
 fn point() -> impl Parser<Point> {
-    let point = short('p')
-        .long("point")
-        .help("Point coordinates")
-        .req_flag(());
-    let x = positional::<usize>("X").help("X coordinate of a point");
-    let y = positional::<usize>("Y").help("Y coordinate of a point");
-    let z = positional::<f64>("Z").help("Height of a point above the plane");
-    construct!(Point { point, x, y, z }).adjacent()
+  let start = short('p').long("point").help("Point coordinates").req_flag(());
+  let x = positional::<usize>("X").help("X coordinate of a point");
+  let y = positional::<usize>("Y").help("Y coordinate of a point");
+  let z = positional::<f64>("Z").help("Height of a point above the plane");
+  construct!(Point {
+    start,
+    x,
+    y,
+    z
+  })
+  .adjacent()
 }
 
 pub fn options() -> OptionParser<Options> {
-    let rotate = short('r')
-        .long("rotate")
-        .help("Face the camera towards the first point")
-        .switch();
-    let point = point().many();
-    construct!(Options { point, rotate }).to_options()
+  let rotate = short('r')
+    .long("rotate")
+    .help("Face the camera towards the first point")
+    .switch();
+  let point = point().many();
+  construct!(Options {
+    point,
+    rotate
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -44,35 +51,35 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(external, many)]
-    point: Vec<Point>,
-    #[bpaf(short, long)]
-    /// Face the camera towards the first point
-    rotate: bool,
+  #[bpaf(external, many)]
+  point:  Vec<Point>,
+  #[bpaf(short, long)]
+  /// Face the camera towards the first point
+  rotate: bool,
 }
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, PartialEq, Bpaf)]
 #[bpaf(adjacent)]
 struct Point {
-    #[bpaf(short, long)]
-    /// Point coordinates
-    point: (),
-    #[bpaf(positional("X"))]
-    /// X coordinate of a point
-    x: usize,
-    #[bpaf(positional("Y"))]
-    /// Y coordinate of a point
-    y: usize,
-    #[bpaf(positional("Z"))]
-    /// Height of a point above the plane
-    z: f64,
+  #[bpaf(short('p'), long("point"))]
+  /// Point coordinates
+  start: (),
+  #[bpaf(positional("X"))]
+  /// X coordinate of a point
+  x:     usize,
+  #[bpaf(positional("Y"))]
+  /// Y coordinate of a point
+  y:     usize,
+  #[bpaf(positional("Z"))]
+  /// Height of a point above the plane
+  z:     f64,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -121,7 +128,7 @@ important, switch `--rotate` can go on either side of it
 
 <div class='bpaf-doc'>
 $ app --rotate --point 10 20 3.1415<br>
-Options { point: [Point { point: (), x: 10, y: 20, z: 3.1415 }], rotate: true }
+Options { point: [Point { start: (), x: 10, y: 20, z: 3.1415 }], rotate: true }
 </div>
 
 
@@ -130,7 +137,7 @@ parser accepts multiple points, they must not interleave
 
 <div class='bpaf-doc'>
 $ app --point 10 20 3.1415 --point 1 2 0.0<br>
-Options { point: [Point { point: (), x: 10, y: 20, z: 3.1415 }, Point { point: (), x: 1, y: 2, z: 0.0 }], rotate: false }
+Options { point: [Point { start: (), x: 10, y: 20, z: 3.1415 }, Point { start: (), x: 1, y: 2, z: 0.0 }], rotate: false }
 </div>
 
 

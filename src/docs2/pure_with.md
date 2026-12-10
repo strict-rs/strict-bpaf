@@ -1,26 +1,26 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    name: String,
-    money: u32,
-}
-
-fn starting_money() -> Result<u32, &'static str> {
-    Ok(330)
+  name:  String,
+  money: u32,
 }
 
 pub fn options() -> OptionParser<Options> {
-    // User can customise a name
-    let name = long("name").help("Use a custom user name").argument("NAME");
-    // but not starting amount of money
-    let money = pure_with(starting_money);
-    construct!(Options { name, money }).to_options()
+  // User can customise a name
+  let name = long("name").help("Use a custom user name").argument("NAME");
+  // but not starting amount of money
+  let money = pure_with(|| "330".parse());
+  construct!(Options {
+    name,
+    money
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -28,29 +28,25 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(argument("NAME"))]
-    /// Use a custom user name
-    name: String,
-    #[bpaf(pure_with(starting_money))]
-    money: u32,
+  #[bpaf(argument("NAME"))]
+  /// Use a custom user name
+  name:  String,
+  #[bpaf(pure_with(|| "330".parse()))]
+  money: u32,
 }
 
-fn starting_money() -> Result<u32, &'static str> {
-    Ok(330)
-}
-
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
 </details>
 <details><summary>Output</summary>
 
-`pure` does not show up in `--help` message
+`pure_with` does not show up in `--help` message
 
 
 <div class='bpaf-doc'>

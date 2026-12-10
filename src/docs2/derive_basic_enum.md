@@ -1,23 +1,23 @@
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub enum Options {
-    File {
-        /// Read input from a file
-        name: String,
-    },
+  File {
+    /// Read input from a file
+    name: String,
+  },
 
-    Url {
-        /// Read input from URL
-        url: String,
-        /// Authentication method to use for the URL
-        auth_method: String,
-    },
+  Url {
+    /// Read input from URL
+    url:         String,
+    /// Authentication method to use for the URL
+    auth_method: String,
+  },
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

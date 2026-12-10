@@ -1,6 +1,6 @@
 <!-- Do not edit; generated file. -->
 
-# bpaf ![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue) [![bpaf on crates.io](https://img.shields.io/crates/v/bpaf)](https://crates.io/crates/bpaf) [![bpaf on docs.rs](https://docs.rs/bpaf/badge.svg)](https://docs.rs/bpaf) [![Source Code Repository](https://img.shields.io/badge/Code-On%20GitHub-blue?logo=GitHub)](https://github.com/pacak/bpaf) [![Rust Version: 1.97.0](https://img.shields.io/badge/rustc-1.97.0-orange.svg)](https://github.com/rust-lang/rust/releases/tag/1.97.0)
+# bpaf ![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue) [![bpaf on crates.io](https://img.shields.io/crates/v/bpaf)](https://crates.io/crates/bpaf) [![bpaf on docs.rs](https://docs.rs/bpaf/badge.svg)](https://docs.rs/bpaf) [![Source Code Repository](https://img.shields.io/badge/Code-On%20GitHub-blue?logo=GitHub)](https://github.com/pacak/bpaf) [![Rust Version: 1.100.0](https://img.shields.io/badge/rustc-1.100.0-orange.svg)](https://github.com/rust-lang/rust/releases/tag/1.100.0)
 
 Lightweight and flexible command line argument parser with derive and combinatoric style API
 
@@ -34,6 +34,8 @@ Use either derive or combinatoric API and try running it
 <details><summary>Combinatoric example</summary>
 
 ```rust
+use std::process::ExitCode;
+
 use bpaf::*;
 
 #[derive(Debug, Clone)]
@@ -46,8 +48,8 @@ pub fn options() -> OptionParser<Options> {
     construct!(Options { message }).to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> ExitCode {
+    options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -55,6 +57,8 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```rust
+use std::process::ExitCode;
+
 use bpaf::*;
 
 #[derive(Debug, Clone, Bpaf)]
@@ -65,8 +69,8 @@ pub struct Options {
     message: String,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> ExitCode {
+    options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -198,15 +202,18 @@ formats using [`render_markdown`][__link57], [`render_html`][__link58] and [`ren
 
 ### Testing your parsers and running them
 
-* You can [`OptionParser::run`][__link61] the parser on the arguments passed on the command line
+* [`OptionParser::run_with`][__link61] runs the parser on the arguments passed on the command line,
+  then your program with the parsed value, and gives you the exit code to return from `main`
+* [`OptionParser::run`][__link74] only runs the parser. After printing a help message or an error it
+  returns [`RunFailure`][__link75], which knows the exit code
 * [`check_invariants`][__link62] checks for a few invariants in the
   parser `bpaf` relies on
 * [`run_inner`][__link63] runs the parser with custom [`Args`][__link64] you can create
   either explicitly or implicitly using one of the [`From`][__link65] implementations, `Args` can be
   customized with [`set_comp`][__link66] and [`set_name`][__link67].
 * [`ParseFailure`][__link68] contains the parse outcome, you can consume it either by hands or using one
-  of [`exit_code`][__link69], [`unwrap_stdout`][__link70] and
-  [`unwrap_stderr`][__link71]
+  of [`exit_code`][__link69], [`into_stdout`][__link70] and
+  [`into_stderr`][__link71]
 
 ### Cargo features
 
@@ -232,7 +239,6 @@ formats using [`render_markdown`][__link57], [`render_html`][__link58] and [`ren
 * `docgen`: generate documentation from help declaration, see [`OptionParser::render_markdown`][__link72] and [`doc`][__link73]. Disabled by default.
 
 
- [__cargo_doc2readme_dependencies_info]: ggGmYW0CYXZlMC43LjJhdIQb2o_SNWoR6AAb3_T-k0ODPHwbnQW7uS_D2XsbjVFFtK-lC3BhYvVhcoQbcQvAQGULdaobIleu3R83LfIbDG8Lr0Lfz8sbqdEydbzzJmphZIKCbl9kb2N1bWVudGF0aW9u9oJkYnBhZmYwLjEwLjA
  [__link0]: https://docs.rs/_documentation/latest/_documentation/?search=_0_intro
  [__link1]: https://docs.rs/_documentation/latest/_documentation/?search=_1_tutorials
  [__link10]: https://docs.rs/bpaf/0.10.0/bpaf/fn.long.html
@@ -291,7 +297,7 @@ formats using [`render_markdown`][__link57], [`render_html`][__link58] and [`ren
  [__link59]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::render_manpage
  [__link6]: https://docs.rs/_documentation/latest/_documentation/?search=_4_explanation
  [__link60]: https://docs.rs/bpaf/0.10.0/bpaf/doc/index.html
- [__link61]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run
+ [__link61]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run_with
  [__link62]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::check_invariants
  [__link63]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run_inner
  [__link64]: https://docs.rs/bpaf/0.10.0/bpaf/?search=args::Args
@@ -301,9 +307,11 @@ formats using [`render_markdown`][__link57], [`render_html`][__link58] and [`ren
  [__link68]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure
  [__link69]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::exit_code
  [__link7]: https://github.com/pacak/bpaf/discussions
- [__link70]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::unwrap_stdout
- [__link71]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::unwrap_stderr
+ [__link70]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::into_stdout
+ [__link71]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::into_stderr
  [__link72]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::render_markdown
  [__link73]: https://docs.rs/bpaf/0.10.0/bpaf/?search=doc
+ [__link74]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run
+ [__link75]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::RunFailure
  [__link8]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
  [__link9]: https://docs.rs/bpaf/0.10.0/bpaf/fn.short.html

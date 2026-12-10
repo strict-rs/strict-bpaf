@@ -1,22 +1,24 @@
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    argument: u32,
+  argument: u32,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let argument = short('i').argument::<u32>("ARG");
-    construct!(Options { argument })
-        .to_options()
-        .version("3.1415")
-        .descr("This is a short description")
-        .header("It can contain multiple blocks, this block goes before options")
-        .footer("This one goes after")
+  let argument = short('i').argument::<u32>("ARG");
+  construct!(Options {
+    argument
+  })
+  .to_options()
+  .version("3.1415")
+  .descr("This is a short description")
+  .header("It can contain multiple blocks, this block goes before options")
+  .footer("This one goes after")
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

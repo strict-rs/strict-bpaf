@@ -1,66 +1,93 @@
 <details><summary><tt>examples/xorg.rs</tt></summary>
 
 ```no_run
-/// A way to represent xorg like flags, not a typical usage
-use bpaf::*;
+//! A way to represent xorg like flags, not a typical usage
+
+use std::io;
+use std::io::Write as _;
+use std::process::ExitCode;
+
+use bpaf::Cx;
+use bpaf::OptionParser;
+use bpaf::Parser as _;
+use bpaf::any;
+use bpaf::construct;
+use bpaf::parsers::Anything;
+use bpaf::positional;
+use bpaf::short;
+
+/// Options for the display server
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
-pub struct Options {
-    turbo: bool,
-    backing: bool,
-    xinerama: bool,
-    extensions: Vec<(String, bool)>,
+struct Options {
+  /// Usual switch
+  turbo:      bool,
+  /// Screen features
+  screen:     Screen,
+  /// Extensions to enable or disable
+  extensions: Vec<(String, bool)>,
 }
 
-// matches literal name prefixed with - or +
-fn toggle_options(meta: &'static str, name: &'static str, help: &'static str) -> impl Parser<bool> {
-    any(meta, move |s: String| {
-        if let Some(suf) = s.strip_prefix('+') {
-            (suf == name).then_some(true)
-        } else if let Some(suf) = s.strip_prefix('-') {
-            (suf == name).then_some(false)
-        } else {
-            None
-        }
-    })
-    .help(help)
-    .anywhere()
+/// Screen features
+#[derive(Debug, Clone, Copy)]
+struct Screen {
+  /// Keep contents of hidden windows
+  backing:  bool,
+  /// Use several monitors as one
+  xinerama: bool,
 }
 
-// matches literal +ext and -ext followed by extension name
-fn extension() -> impl Parser<(String, bool)> {
-    let state = any("(+|-)ext", |s: String| match s.as_str() {
-        "-ext" => Some(false),
-        "+ext" => Some(true),
-        _ => None,
-    })
-    .anywhere();
-
-    let name = positional::<String>("EXT")
-        .help("Extension to enable or disable, see documentation for the full list");
-    construct!(state, name).adjacent().map(|(a, b)| (b, a))
+/// matches literal name prefixed with - or +
+fn toggle_options(meta: &'static str, name: &'static str) -> Cx<Anything<bool>> {
+  any(meta, move |word: String| match word.strip_suffix(name)? {
+    "+" => Some(true),
+    "-" => Some(false),
+    _ => None,
+  })
+  .anywhere()
 }
 
-pub fn options() -> OptionParser<Options> {
-    let backing = toggle_options("(+|-)backing", "backing", "Set backing status").fallback(false);
-    let xinerama =
-        toggle_options("(+|-)xinerama", "xinerama", "Set Xinerama status").fallback(true);
-    let turbo = short('t')
-        .long("turbo")
-        .help("Engage the turbo mode")
-        .switch();
-    let extensions = extension().many();
-    construct!(Options {
-        turbo,
-        backing,
-        xinerama,
-        extensions,
-    })
-    .to_options()
+/// Parser for all the options
+#[allow(
+  clippy::single_call_fn,
+  reason = "documentation page about `anywhere` runs this parser with flags in a different order"
+)]
+fn options() -> OptionParser<Options> {
+  let backing = toggle_options("(+|-)backing", "backing")
+    .help("Set backing status")
+    .fallback(false);
+  let xinerama = toggle_options("(+|-)xinerama", "xinerama")
+    .help("Set Xinerama status")
+    .fallback(true);
+  let screen = construct!(Screen {
+    backing,
+    xinerama
+  });
+  let turbo = short('t').long("turbo").help("Engage the turbo mode").switch();
+
+  // matches literal +ext and -ext followed by extension name
+  let state = toggle_options("(+|-)ext", "ext");
+  let name = positional::<String>("EXT").help("Extension to enable or disable, see documentation for the full list");
+  let extensions = construct!(state, name)
+    .adjacent()
+    .map(|(enabled, extension)| (extension, enabled))
+    .many();
+
+  construct!(Options {
+    turbo,
+    screen,
+    extensions,
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:#?}", options().run());
+fn main() -> ExitCode {
+  options().run_with(|opts| {
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "turbo: {}", opts.turbo)?;
+    writeln!(stdout, "backing: {}, xinerama: {}", opts.screen.backing, opts.screen.xinerama)?;
+    let mut extensions = opts.extensions.into_iter();
+    extensions.try_for_each(|(extension, enabled)| writeln!(stdout, "{extension}: {enabled}"))
+  })
 }
 
 ```
@@ -73,52 +100,41 @@ fn main() {
 minus with different defaults
 
 
-<div class='bpaf-doc'>
-$ app -xinerama +backing<br>
-Options { turbo: false, backing: true, xinerama: false, extensions: [] }
-</div>
+<pre>
+$ xorg -xinerama +backing
+turbo: false
+backing: true, xinerama: false
+</pre>
 
 
 But also as `+ext name` and `-ext name` to enable or disable an extensions
 
 
-<div class='bpaf-doc'>
-$ app --turbo +ext banana -ext apple<br>
-Options { turbo: true, backing: false, xinerama: true, extensions: [("banana", true), ("apple", false)] }
-</div>
+<pre>
+$ xorg --turbo +ext banana -ext apple
+turbo: true
+backing: false, xinerama: true
+banana: true
+apple: false
+</pre>
 
 
 While `bpaf` takes some effort to render the help even for custom stuff - you can always
 bypass it by hiding options and substituting your own with custom `header`/`footer`.
 
 
-<div class='bpaf-doc'>
-$ app --help<br>
-<p><b>Usage</b>: <tt><b>app</b></tt> [<tt><b>-t</b></tt>] [<tt><i>(+|-)backing</i></tt>] [<tt><i>(+|-)xinerama</i></tt>] [<tt><i>(+|-)ext</i></tt> <tt><i>EXT</i></tt>]...</p><p><div>
-<b>Available options:</b></div><dl><dt><tt><b>-t</b></tt>, <tt><b>--turbo</b></tt></dt>
-<dd>Engage the turbo mode</dd>
-<dt><tt><i>(+|-)backing</i></tt></dt>
-<dd>Set backing status</dd>
-<dt><tt><i>(+|-)xinerama</i></tt></dt>
-<dd>Set Xinerama status</dd>
-<div style='padding-left: 0.5em'><tt><i>(+|-)ext</i></tt> <tt><i>EXT</i></tt></div><dt><tt><i>EXT</i></tt></dt>
-<dd>Extension to enable or disable, see documentation for the full list</dd>
-<p></p><dt><tt><b>-h</b></tt>, <tt><b>--help</b></tt></dt>
-<dd>Prints help information</dd>
-</dl>
-</p>
-<style>
-div.bpaf-doc {
-    padding: 14px;
-    background-color:var(--code-block-background-color);
-    font-family: "Source Code Pro", monospace;
-    margin-bottom: 0.75em;
-}
-div.bpaf-doc dt { margin-left: 1em; }
-div.bpaf-doc dd { margin-left: 3em; }
-div.bpaf-doc dl { margin-top: 0; padding-left: 1em; }
-div.bpaf-doc  { padding-left: 1em; }
-</style>
-</div>
+<pre>
+$ xorg --help
+Usage: xorg [-t] [(+|-)backing] [(+|-)xinerama] [(+|-)ext EXT]...
+
+Available options:
+    -t, --turbo    Engage the turbo mode
+    (+|-)backing   Set backing status
+    (+|-)xinerama  Set Xinerama status
+  (+|-)ext EXT
+    EXT            Extension to enable or disable, see documentation for the full list
+
+    -h, --help     Prints help information
+</pre>
 
 </details>

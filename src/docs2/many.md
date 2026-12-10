@@ -1,23 +1,24 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    argument: Vec<u32>,
-    switches: Vec<bool>,
+  argument: Vec<u32>,
+  switches: Vec<bool>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let argument = long("argument")
-        .help("important argument")
-        .argument("ARG")
-        .many();
-    let switches = long("switch").help("some switch").switch().many();
-    construct!(Options { argument, switches }).to_options()
+  let argument = long("argument").help("important argument").argument("ARG").many();
+  let switches = long("switch").help("some switch").switch().many();
+  construct!(Options {
+    argument,
+    switches
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -25,18 +26,18 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// important argument
-    argument: Vec<u32>,
-    /// some switch
-    #[bpaf(long("switch"), switch)]
-    switches: Vec<bool>,
+  /// important argument
+  argument: Vec<u32>,
+  /// some switch
+  #[bpaf(long("switch"), switch)]
+  switches: Vec<bool>,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

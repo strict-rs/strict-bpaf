@@ -1,25 +1,21 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    package: String,
+  package: String,
 }
 
 fn package() -> impl Parser<String> {
-    long("package")
-        .short('p')
-        .help("Package to use")
-        .argument("SPEC")
-        .adjacent()
+  long("package").short('p').help("Package to use").argument("SPEC").adjacent()
 }
 
 pub fn options() -> OptionParser<Options> {
-    construct!(Options { package() }).to_options()
+  construct!(Options { package() }).to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -27,16 +23,16 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(short, long, argument("SPEC"), adjacent)]
-    /// Package to use
-    package: String,
+  #[bpaf(short, long, argument("SPEC"), adjacent)]
+  /// Package to use
+  package: String,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

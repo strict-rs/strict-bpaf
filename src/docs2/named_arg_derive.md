@@ -2,55 +2,55 @@
 ```no_run
 const DB: &str = "DATABASE_VAR";
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// Use verbose output
-    // No name annotation and name is not a single character:
-    // `bpaf` uses it as a long name - `--verbose`
-    pub verbose: bool,
+  /// Verbosity level
+  // No name annotation and name is not a single character:
+  // `bpaf` uses it as a long name - `--verbose`
+  pub verbose: Option<usize>,
 
-    /// Compile in a release mode
-    #[bpaf(short)]
-    // Name is long, but explicit annotation for a short name
-    // `bpaf` makes a short name from the first symbol: `-r`
-    pub release: bool,
+  /// Compile in a release mode
+  #[bpaf(short)]
+  // Name is long, but explicit annotation for a short name
+  // `bpaf` makes a short name from the first symbol: `-r`
+  pub release: bool,
 
-    /// Number of parallel jobs, defaults to # of CPUs
-    // Explicit annotation with a short name: `-j`
-    #[bpaf(short('j'))]
-    pub threads: Option<usize>,
+  /// Number of parallel jobs, defaults to # of CPUs
+  // Explicit annotation with a short name: `-j`
+  #[bpaf(short('j'))]
+  pub threads: Option<usize>,
 
-    /// Upload artifacts to the storage
-    // Explicit annotation for a single suppresses the oher one,
-    // but you can specify both of them. `-u` and `--upload`
-    #[bpaf(short, long)]
-    pub upload: bool,
+  /// Upload artifacts to this storage
+  // Explicit annotation for a single suppresses the oher one,
+  // but you can specify both of them. `-u` and `--upload`
+  #[bpaf(short, long)]
+  pub upload: Option<String>,
 
-    /// List of features to activate
-    // you can mix explicit annotations with and without names
-    // when convenient, here it's `-F` and `--features`
-    #[bpaf(short('F'), long)]
-    pub features: Vec<String>,
+  /// List of features to activate
+  // you can mix explicit annotations with and without names
+  // when convenient, here it's `-F` and `--features`
+  #[bpaf(short('F'), long)]
+  pub features: Vec<String>,
 
-    /// Read information from the database
-    #[bpaf(env(DB))]
-    // Annotation for `env` does not affect annotation for names
-    // so `bpaf` makes `--database` flag too
-    pub database: String,
+  /// Read information from the database
+  #[bpaf(env(DB))]
+  // Annotation for `env` does not affect annotation for names
+  // so `bpaf` makes `--database` flag too
+  pub database: String,
 
-    /// Only print essential information
-    #[bpaf(short, long, long("essential"))]
-    // `--essential` is a hidden ailias, `-q` and `--quiet` are visible
-    pub quiet: bool,
+  /// Only print essential information
+  #[bpaf(short, long, long("essential"))]
+  // `--essential` is a hidden ailias, `-q` and `--quiet` are visible
+  pub quiet: bool,
 
-    /// implicit long + env variable "USER"
-    #[bpaf(env("USER"))]
-    pub user: String,
+  /// implicit long + env variable "USER"
+  #[bpaf(env("USER"))]
+  pub user: String,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -62,15 +62,15 @@ anything about hidden aliases.
 
 <div class='bpaf-doc'>
 $ app --help<br>
-<p><b>Usage</b>: <tt><b>app</b></tt> [<tt><b>--verbose</b></tt>] [<tt><b>-r</b></tt>] [<tt><b>-j</b></tt>=<tt><i>ARG</i></tt>] [<tt><b>-u</b></tt>] [<tt><b>-F</b></tt>=<tt><i>ARG</i></tt>]... <tt><b>--database</b></tt>=<tt><i>ARG</i></tt> [<tt><b>-q</b></tt>] <tt><b>--user</b></tt>=<tt><i>ARG</i></tt></p><p><div>
-<b>Available options:</b></div><dl><dt><tt><b>    --verbose</b></tt></dt>
-<dd>Use verbose output</dd>
+<p><b>Usage</b>: <tt><b>app</b></tt> [<tt><b>--verbose</b></tt>=<tt><i>ARG</i></tt>] [<tt><b>-r</b></tt>] [<tt><b>-j</b></tt>=<tt><i>ARG</i></tt>] [<tt><b>-u</b></tt>=<tt><i>ARG</i></tt>] [<tt><b>-F</b></tt>=<tt><i>ARG</i></tt>]... <tt><b>--database</b></tt>=<tt><i>ARG</i></tt> [<tt><b>-q</b></tt>] <tt><b>--user</b></tt>=<tt><i>ARG</i></tt></p><p><div>
+<b>Available options:</b></div><dl><dt><tt><b>    --verbose</b></tt>=<tt><i>ARG</i></tt></dt>
+<dd>Verbosity level</dd>
 <dt><tt><b>-r</b></tt></dt>
 <dd>Compile in a release mode</dd>
 <dt><tt><b>-j</b></tt>=<tt><i>ARG</i></tt></dt>
 <dd>Number of parallel jobs, defaults to # of CPUs</dd>
-<dt><tt><b>-u</b></tt>, <tt><b>--upload</b></tt></dt>
-<dd>Upload artifacts to the storage</dd>
+<dt><tt><b>-u</b></tt>, <tt><b>--upload</b></tt>=<tt><i>ARG</i></tt></dt>
+<dd>Upload artifacts to this storage</dd>
 <dt><tt><b>-F</b></tt>, <tt><b>--features</b></tt>=<tt><i>ARG</i></tt></dt>
 <dd>List of features to activate</dd>
 <dt><tt><b>    --database</b></tt>=<tt><i>ARG</i></tt></dt>
@@ -108,7 +108,7 @@ above
 
 <div class='bpaf-doc'>
 $ app --database default --essential<br>
-Options { verbose: false, release: false, threads: None, upload: false, features: [], database: "default", quiet: true, user: "pacak" }
+Options { verbose: None, release: false, threads: None, upload: None, features: [], database: "default", quiet: true, user: "pacak" }
 </div>
 
 

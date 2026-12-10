@@ -1,19 +1,19 @@
 
 ```no_run
-use bpaf::*;
+use bpaf::Bpaf;
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// A custom switch
-    switch: bool,
+  /// A custom switch
+  switch: bool,
 
-    /// A custom argument
-    argument: usize,
+  /// A custom argument
+  argument: usize,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

@@ -1,44 +1,39 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    exec: Option<Vec<OsString>>,
-    switch: bool,
+  exec:   Option<Vec<OsString>>,
+  switch: bool,
 }
 
 fn exec() -> impl Parser<Option<Vec<OsString>>> {
-    // this defines starting token - "--exec"
-    let start = long("exec")
-        .help("Spawn a process for each file found")
-        .req_flag(());
-    // this consumes everything that is not ";"
-    let body = any("COMMAND", |s| (s != ";").then_some(s))
-        .help("Command and arguments, {} will be replaced with a file name")
-        .some("You need to pass some arguments to exec");
-    // this defines endint goken - ";"
-    let end = literal(";");
-    // this consumes everything between starting token and ending token
-    construct!(start, body, end)
-        // this makes it so everything between those tokens is consumed
-        .adjacent()
-        // drop the surrounding tokens leaving just the arguments
-        .map(|x| x.1)
-        // and make it optional so that instead of an empty Vec
-        // it is `None` when no `--exec` flags was passed.
-        .optional()
+  // this defines starting token - "--exec"
+  let start = long("exec").help("Spawn a process for each file found").req_flag(());
+  // this consumes everything that is not ";"
+  let body = any("COMMAND", |word| (word != ";").then_some(word))
+    .help("Command and arguments, {} will be replaced with a file name")
+    .some("You need to pass some arguments to exec");
+  // this defines endint goken - ";"
+  let end = literal(";");
+  // this consumes everything between starting token and ending token
+  construct!(start, body, end)
+    // this makes it so everything between those tokens is consumed
+    .adjacent()
+    // drop the surrounding tokens leaving just the arguments
+    .map(|parsed| parsed.1)
+    // and make it optional so that instead of an empty Vec
+    // it is `None` when no `--exec` flags was passed.
+    .optional()
 }
 
 pub fn options() -> OptionParser<Options> {
-    let switch = short('s')
-        .long("switch")
-        .help("Regular top level switch")
-        .switch();
-    construct!(Options { exec(), switch }).to_options()
+  let switch = short('s').long("switch").help("Regular top level switch").switch();
+  construct!(Options { exec(), switch }).to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -46,49 +41,46 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(external(execs))]
-    exec: Option<Vec<OsString>>,
-    #[bpaf(long, short)]
-    /// Regular top level switch
-    switch: bool,
+  #[bpaf(external(execs))]
+  exec:   Option<Vec<OsString>>,
+  #[bpaf(long, short)]
+  /// Regular top level switch
+  switch: bool,
 }
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(adjacent)]
 struct Exec {
-    /// Spawn a process for each file found
-    exec: (),
+  /// Spawn a process for each file found
+  #[bpaf(long("exec"))]
+  start: (),
 
-    #[bpaf(
-        any("COMMAND", not_semi),
+  #[bpaf(
+        any("COMMAND", |word: OsString| (word != ";").then_some(word)),
         some("Command and arguments, {} will be replaced with a file name")
     )]
-    /// Command and arguments, {} will be replaced with a file name
-    body: Vec<OsString>,
+  /// Command and arguments, {} will be replaced with a file name
+  body: Vec<OsString>,
 
-    #[bpaf(external(is_semi))]
-    end: (),
-}
-
-fn not_semi(s: OsString) -> Option<OsString> {
-    (s != ";").then_some(s)
+  #[bpaf(external(is_semi))]
+  end: (),
 }
 
 fn is_semi() -> impl Parser<()> {
-    // TODO - support literal in bpaf_derive
-    literal(";")
+  // derive has no attribute for `literal`
+  literal(";")
 }
 
 // a different alternative would be to put a singular Exec
 fn execs() -> impl Parser<Option<Vec<OsString>>> {
-    exec().map(|e| e.body).optional()
+  exec().map(|parsed| parsed.body).optional()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

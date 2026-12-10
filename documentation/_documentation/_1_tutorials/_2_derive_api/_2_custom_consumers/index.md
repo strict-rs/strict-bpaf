@@ -21,6 +21,8 @@ With arguments that consume a value you can specify its type using turbofish-lin
 
 ```no_run
 # use bpaf::*;
+use std::process::ExitCode;
+
 #[derive(Debug, Clone, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
@@ -29,8 +31,7 @@ pub struct Options {
     argument: usize,
 }
 
-fn main() {
-    let opts = options().run();
-    println!("{:?}", opts)
+fn main() -> ExitCode {
+    options().run_with(|opts| println!("{opts:?}"))
 }
 ```

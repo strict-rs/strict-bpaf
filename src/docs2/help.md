@@ -1,25 +1,23 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    number: u32,
+  number: u32,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let number = long("number")
-        .help(
-            &[
-                ("Very", Style::Emphasis),
-                (" important argument", Style::Text),
-            ][..],
-        )
-        .argument::<u32>("N");
-    construct!(Options { number }).to_options()
+  let number = long("number")
+    .help(&[("Very", Style::Emphasis), (" important argument", Style::Text)][..])
+    .argument::<u32>("N");
+  construct!(Options {
+    number
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -27,21 +25,17 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
+const ARG: &[(&str, Style)] = &[("Very", Style::Emphasis), (" important argument", Style::Text)];
 
-const ARG: &[(&str, Style)] = &[
-    ("Very", Style::Emphasis),
-    (" important argument", Style::Text),
-];
-
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(argument("N"), help(ARG))]
-    number: u32,
+  #[bpaf(argument("N"), help(ARG))]
+  number: u32,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -70,6 +64,15 @@ div.bpaf-doc dd { margin-left: 3em; }
 div.bpaf-doc dl { margin-top: 0; padding-left: 1em; }
 div.bpaf-doc  { padding-left: 1em; }
 </style>
+</div>
+
+
+It changes nothing else, parser works the same way with or without it
+
+
+<div class='bpaf-doc'>
+$ app --number 42<br>
+Options { number: 42 }
 </div>
 
 </details>

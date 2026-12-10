@@ -1,21 +1,23 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    number: u32,
+  number: u32,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let number = long("number").argument::<u32>("N").guard(
-        |n| *n <= 10,
-        "Values greater than 10 are only available in the DLC pack!",
-    );
-    construct!(Options { number }).to_options()
+  let number = long("number")
+    .argument::<u32>("N")
+    .guard(|number| *number <= 10, "Values greater than 10 are only available in the DLC pack!");
+  construct!(Options {
+    number
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -23,21 +25,17 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-fn dlc_check(number: &u32) -> bool {
-    *number <= 10
-}
-
 const DLC_NEEDED: &str = "Values greater than 10 are only available in the DLC pack!";
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(argument("N"), guard(dlc_check, DLC_NEEDED))]
-    number: u32,
+  #[bpaf(argument("N"), guard(|number| *number <= 10, DLC_NEEDED))]
+  number: u32,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

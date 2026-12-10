@@ -1,37 +1,32 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    verbose: bool,
-    crate_name: String,
-    feature_name: Option<String>,
+  verbose:      bool,
+  crate_name:   String,
+  feature_name: Option<String>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let verbose = short('v')
-        .long("verbose")
-        .help("Display detailed information")
-        .switch();
+  let verbose = short('v').long("verbose").help("Display detailed information").switch();
 
-    let crate_name = positional("CRATE").help("Crate name to use");
+  let crate_name = positional("CRATE").help("Crate name to use");
 
-    let feature_name = positional("FEATURE")
-        .help("Display information about this feature")
-        .optional();
+  let feature_name = positional("FEATURE").help("Display information about this feature").optional();
 
-    construct!(Options {
-        verbose,
-        // You must place positional items and commands after
-        // all other parsers
-        crate_name,
-        feature_name
-    })
-    .to_options()
+  construct!(Options {
+    verbose,
+    // You must place positional items and commands after
+    // all other parsers
+    crate_name,
+    feature_name
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -39,26 +34,26 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// Display detailed information
-    #[bpaf(short, long)]
-    verbose: bool,
+  /// Display detailed information
+  #[bpaf(short, long)]
+  verbose: bool,
 
-    // You must place positional items and commands after
-    // all other parsers
-    #[bpaf(positional("CRATE"))]
-    /// Crate name to use
-    crate_name: String,
+  // You must place positional items and commands after
+  // all other parsers
+  #[bpaf(positional("CRATE"))]
+  /// Crate name to use
+  crate_name: String,
 
-    #[bpaf(positional("FEATURE"))]
-    /// Display information about this feature
-    feature_name: Option<String>,
+  #[bpaf(positional("FEATURE"))]
+  /// Display information about this feature
+  feature_name: Option<String>,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -183,5 +178,5 @@ div.bpaf-doc  { padding-left: 1em; }
 </div>
 
 
-You can use [`any`] to work around this restriction.
+You can use the [`any` parser](crate::any) to work around this restriction.
 </details>

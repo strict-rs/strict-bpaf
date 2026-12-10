@@ -1,40 +1,39 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Cmd {
-    flag: bool,
-    arg: usize,
+  flag: bool,
+  arg:  usize,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    flag: bool,
-    cmd: Cmd,
+  flag: bool,
+  cmd:  Cmd,
 }
 
 fn cmd() -> impl Parser<Cmd> {
-    let flag = long("flag")
-        .help("This flag is specific to command")
-        .switch();
-    let arg = long("arg").argument::<usize>("ARG");
-    construct!(Cmd { flag, arg })
-        .to_options()
-        .descr("Command to do something")
-        .command("cmd")
-        // you can chain add extra short and long names
-        .short('c')
+  let flag = long("flag").help("This flag is specific to command").switch();
+  let arg = long("arg").argument::<usize>("ARG");
+  construct!(Cmd {
+    flag,
+    arg
+  })
+  .to_options()
+  .descr("Command to do something")
+  .command("cmd")
+  // you can chain add extra short and long names
+  .short('c')
 }
 
 pub fn options() -> OptionParser<Options> {
-    let flag = long("flag")
-        .help("This flag is specific to the outer layer")
-        .switch();
-    construct!(Options { flag, cmd() }).to_options()
+  let flag = long("flag").help("This flag is specific to the outer layer").switch();
+  construct!(Options { flag, cmd() }).to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -42,29 +41,29 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 // `command` annotation with no name gets the name from the object it is attached to,
 // but you can override it using something like #[bpaf(command("my_command"))]
 // you can chain more short and long names here to serve as aliases
 #[bpaf(command("cmd"), short('c'))]
 /// Command to do something
 pub struct Cmd {
-    /// This flag is specific to command
-    flag: bool,
-    arg: usize,
+  /// This flag is specific to command
+  flag: bool,
+  arg:  usize,
 }
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// This flag is specific to the outer layer
-    flag: bool,
-    #[bpaf(external)]
-    cmd: Cmd,
+  /// This flag is specific to the outer layer
+  flag: bool,
+  #[bpaf(external)]
+  cmd:  Cmd,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

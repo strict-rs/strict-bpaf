@@ -1,25 +1,26 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    argument: usize,
-    switch: bool,
+  argument: usize,
+  switch:   bool,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let argument = long("argument")
-        .help("An argument")
-        .argument::<usize>("ARG");
-    let switch = short('s').help("A switch").switch();
-    let options = construct!(Options { argument, switch });
+  let argument = long("argument").help("An argument").argument::<usize>("ARG");
+  let switch = short('s').help("A switch").switch();
+  let options = construct!(Options {
+    argument,
+    switch
+  });
 
-    // Given the cargo command is `cargo pretty`.
-    cargo_helper("pretty", options).to_options()
+  // Given the cargo command is `cargo pretty`.
+  cargo_helper("pretty", options).to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -27,18 +28,18 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options("pretty"))] // Given the cargo command is `cargo pretty`.
 pub struct Options {
-    /// An argument
-    argument: usize,
-    /// A switch
-    #[bpaf(short)]
-    switch: bool,
+  /// An argument
+  argument: usize,
+  /// A switch
+  #[bpaf(short)]
+  switch:   bool,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

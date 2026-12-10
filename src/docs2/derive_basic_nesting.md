@@ -1,26 +1,26 @@
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 pub enum Format {
-    /// Produce output in HTML format
-    Html,
-    /// Produce output in Markdown format
-    Markdown,
-    /// Produce output in manpage format
-    Manpage,
+  /// Produce output in HTML format
+  Html,
+  /// Produce output in Markdown format
+  Markdown,
+  /// Produce output in manpage format
+  Manpage,
 }
 
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// File to process
-    input: String,
-    #[bpaf(external(format))]
-    format: Format,
+  /// File to process
+  input:  String,
+  #[bpaf(external(format))]
+  format: Format,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

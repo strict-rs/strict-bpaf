@@ -1,33 +1,27 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    verbose: bool,
-    binary: String,
-    args: Vec<String>,
+  verbose: bool,
+  binary:  String,
+  args:    Vec<String>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let verbose = short('v')
-        .long("verbose")
-        .help("Produce detailed report")
-        .switch();
-    let binary = long("bin").help("Binary to execute").argument("BIN");
-    let args = positional("ARG")
-        .help("Arguments for the binary")
-        .strict()
-        .many();
-    construct!(Options {
-        verbose,
-        binary,
-        args
-    })
-    .to_options()
+  let verbose = short('v').long("verbose").help("Produce detailed report").switch();
+  let binary = long("bin").help("Binary to execute").argument("BIN");
+  let args = positional("ARG").help("Arguments for the binary").strict().many();
+  construct!(Options {
+    verbose,
+    binary,
+    args
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -35,22 +29,22 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(short, long)]
-    /// Produce detailed report
-    verbose: bool,
-    #[bpaf(long("bin"), argument("BIN"))]
-    /// Binary to execute
-    binary: String,
-    #[bpaf(positional("ARG"), strict, many)]
-    /// Arguments for the binary
-    args: Vec<String>,
+  #[bpaf(short, long)]
+  /// Produce detailed report
+  verbose: bool,
+  #[bpaf(long("bin"), argument("BIN"))]
+  /// Binary to execute
+  binary:  String,
+  #[bpaf(positional("ARG"), strict, many)]
+  /// Arguments for the binary
+  args:    Vec<String>,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

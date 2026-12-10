@@ -1,23 +1,19 @@
 
 ```no_run
-fn small(size: &usize) -> bool {
-    *size < 10
-}
-
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    // double the width
-    #[bpaf(short, argument::<usize>("PX"), map(|w| w*2))]
-    width: usize,
+  // double the width
+  #[bpaf(short, argument::<usize>("PX"), map(|width| width.saturating_mul(2)))]
+  width: usize,
 
-    // make sure the hight is below 10
-    #[bpaf(argument::<usize>("LENGTH"), guard(small, "must be less than 10"))]
-    height: usize,
+  // make sure the hight is below 10
+  #[bpaf(argument::<usize>("LENGTH"), guard(|size| *size < 10, "must be less than 10"))]
+  height: usize,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

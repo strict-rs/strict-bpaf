@@ -1,22 +1,26 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    name: String,
-    money: u32,
+  name:  String,
+  money: u32,
 }
 
 pub fn options() -> OptionParser<Options> {
-    // User can customise a name
-    let name = long("name").help("Use a custom user name").argument("NAME");
-    // but not starting amount of money
-    let money = pure(330);
-    construct!(Options { name, money }).to_options()
+  // User can customise a name
+  let name = long("name").help("Use a custom user name").argument("NAME");
+  // but not starting amount of money
+  let money = pure(330);
+  construct!(Options {
+    name,
+    money
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -24,18 +28,18 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(argument("NAME"))]
-    /// Use a custom user name
-    name: String,
-    #[bpaf(pure(330))]
-    money: u32,
+  #[bpaf(argument("NAME"))]
+  /// Use a custom user name
+  name:  String,
+  #[bpaf(pure(330))]
+  money: u32,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

@@ -1,27 +1,29 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-use std::{fmt::Display as _, path::PathBuf};
-#[derive(Debug, Clone)]
+use std::fmt::Display as _;
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    log_file: PathBuf,
+  log_file: PathBuf,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let log_file = long("log-file")
-        .help("Path to log file")
-        .argument::<PathBuf>("FILE")
-        .guard(
-            |log_file| !log_file.is_dir(),
-            "The log file can't be a directory",
-        )
-        .fallback(PathBuf::from("logfile.txt"))
-        .format_fallback(|path, f| path.display().fmt(f));
-    construct!(Options { log_file }).to_options()
+  let log_file = long("log-file")
+    .help("Path to log file")
+    .argument::<PathBuf>("FILE")
+    .guard(|log_file| !log_file.is_dir(), "The log file can't be a directory")
+    .fallback(PathBuf::from("logfile.txt"))
+    .format_fallback(|path, f| path.display().fmt(f));
+  construct!(Options {
+    log_file
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -29,23 +31,24 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-use std::{fmt::Display as _, path::PathBuf};
-#[derive(Debug, Clone, Bpaf)]
+use std::fmt::Display as _;
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
-#[allow(dead_code)]
 pub struct Options {
-    /// Path to log file
-    #[bpaf(
+  /// Path to log file
+  #[bpaf(
         argument("FILE"),
         guard(|log_file| !log_file.is_dir(), "The log file can't be a directory"),
         fallback(PathBuf::from("logfile.txt")),
         format_fallback(|path, f| path.display().fmt(f)),
     )]
-    log_file: PathBuf,
+  log_file: PathBuf,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

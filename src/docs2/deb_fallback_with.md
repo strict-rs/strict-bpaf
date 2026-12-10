@@ -1,26 +1,26 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-fn try_to_get_version() -> Result<usize, &'static str> {
-    Ok(42)
-}
-
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    version: usize,
+  version: usize,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let version = long("version")
-        .help("Specify protocol version")
-        .argument("VERS")
-        .fallback_with(try_to_get_version)
-        .debug_fallback();
-    construct!(Options { version }).to_options()
+  let version = long("version")
+    .help("Specify protocol version")
+    .argument("VERS")
+    // suppose this reads a version from somewhere and can fail
+    .fallback_with(|| "42".parse())
+    .debug_fallback();
+  construct!(Options {
+    version
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -28,20 +28,16 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-fn try_to_get_version() -> Result<usize, &'static str> {
-    Ok(42)
-}
-
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    #[bpaf(argument("VERS"), fallback_with(try_to_get_version), debug_fallback)]
-    /// Specify protocol version
-    version: usize,
+  #[bpaf(argument("VERS"), fallback_with(|| "42".parse()), debug_fallback)]
+  /// Specify protocol version
+  version: usize,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

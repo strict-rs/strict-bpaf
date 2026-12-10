@@ -5,35 +5,24 @@
 //! and give a reader directly to user. In practice to replicate `cat`'s behavior you'd accept
 //! multiple files with `many` and open them one by one in your code.
 
-use bpaf::*;
-use std::{
-    ffi::OsString,
-    fs::File,
-    io::{BufRead, BufReader, Read, stdin},
-};
+use std::ffi::OsString;
+use std::fs::File;
+use std::io;
+use std::io::Read;
+use std::process::ExitCode;
 
-fn main() {
-    let file = positional::<OsString>("FILE")
-        .help("File name to concatenate, with no FILE or when FILE is -, read standard input")
-        .optional()
-        .parse::<_, Box<dyn Read>, std::io::Error>(|path| {
-            Ok(if let Some(path) = path {
-                if path == "-" {
-                    Box::new(stdin())
-                } else {
-                    Box::new(File::open(path)?)
-                }
-            } else {
-                Box::new(stdin())
-            })
-        })
-        .to_options()
-        .descr("Concatenate a file to standard output")
-        .run();
+use bpaf::Parser as _;
+use bpaf::positional;
 
-    let reader = BufReader::new(file);
-
-    for line in reader.lines() {
-        println!("{}", line.unwrap());
-    }
+fn main() -> ExitCode {
+  positional::<OsString>("FILE")
+    .help("File name to concatenate, with no FILE or when FILE is -, read standard input")
+    .optional()
+    .parse::<_, Box<dyn Read>, io::Error>(|path| match path {
+      Some(name) if name != "-" => Ok(Box::new(File::open(name)?)),
+      Some(_) | None => Ok(Box::new(io::stdin())),
+    })
+    .to_options()
+    .descr("Concatenate a file to standard output")
+    .run_with(|mut reader| io::copy(&mut reader, &mut io::stdout()).map(drop))
 }

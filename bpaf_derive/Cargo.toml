@@ -22,4 +22,8 @@ quote.workspace = true
 darling.workspace = true
 
 [dev-dependencies]
-pretty_assertions.workspace = true
+strict-test-support.workspace = true
+
+[lints]
+workspace = true
+

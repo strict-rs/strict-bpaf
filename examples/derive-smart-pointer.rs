@@ -9,24 +9,28 @@
 //! Similarly a set of coins is parsed into a regular vector and later converted into Arc still
 //! inside the parser
 
-#![allow(dead_code)]
-
-use bpaf::*;
+use std::io;
+use std::io::Write as _;
+use std::process::ExitCode;
 use std::sync::Arc;
+
+use bpaf::Bpaf;
 
 #[derive(Debug, Clone, Bpaf)]
 #[bpaf(options)]
-pub struct Options {
-    #[bpaf(argument::<String>("NAME"), map(Box::from))]
-    /// Adventurer's name
-    name: Box<str>,
+/// Adventurer
+struct Options {
+  #[bpaf(argument::<String>("NAME"), map(Box::from))]
+  /// Adventurer's name
+  name: Box<str>,
 
-    #[bpaf(positional::<usize>("COIN"), many, map(Arc::from))]
-    /// A set of coins
-    coins: Arc<[usize]>,
+  #[bpaf(positional::<usize>("COIN"), many, map(Arc::from))]
+  /// A set of coins
+  coins: Arc<[usize]>,
 }
 
-fn main() {
-    let xs = options().fallback_to_usage().run();
-    println!("{xs:?}");
+fn main() -> ExitCode {
+  options()
+    .fallback_to_usage()
+    .run_with(|adventurer| writeln!(io::stdout(), "{} has {} coins", adventurer.name, adventurer.coins.len()))
 }

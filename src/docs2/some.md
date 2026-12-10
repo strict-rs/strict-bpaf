@@ -1,26 +1,30 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    argument: Vec<u32>,
-    switches: Vec<bool>,
+  argument: Vec<u32>,
+  switches: Vec<bool>,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let argument = long("argument")
-        .help("important argument")
-        .argument("ARG")
-        .some("want at least one argument");
-    let switches = long("switch")
-        .help("some switch")
-        .req_flag(true)
-        .some("want at least one switch");
-    construct!(Options { argument, switches }).to_options()
+  let argument = long("argument")
+    .help("important argument")
+    .argument("ARG")
+    .some("want at least one argument");
+  let switches = long("switch")
+    .help("some switch")
+    .req_flag(true)
+    .some("want at least one switch");
+  construct!(Options {
+    argument,
+    switches
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -28,19 +32,19 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// important argument
-    #[bpaf(argument("ARG"), some("want at least one argument"))]
-    argument: Vec<u32>,
-    /// some switch
-    #[bpaf(long("switch"), req_flag(true), some("want at least one switch"))]
-    switches: Vec<bool>,
+  /// important argument
+  #[bpaf(argument("ARG"), some("want at least one argument"))]
+  argument: Vec<u32>,
+  /// some switch
+  #[bpaf(long("switch"), req_flag(true), some("want at least one switch"))]
+  switches: Vec<bool>,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

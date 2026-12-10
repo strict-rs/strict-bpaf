@@ -123,6 +123,7 @@
         //!   </td>
         //! </tr></table>
         //! 
+    #[cfg(doc)]
     use crate::*;
     }
     pub mod _1_tutorials {
@@ -294,6 +295,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _1_argument {
@@ -360,6 +362,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _2_positional {
@@ -399,7 +402,7 @@
                 //! 
                 #![cfg_attr(not(doctest), doc = include_str!("docs2/positional.md"))]
                 //! 
-                //! For more detailed info see [`positional`](crate::positional) and
+                //! For more detailed info see [`positional`].
                 //!
                 //!
                 //! &nbsp;
@@ -422,6 +425,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _3_command {
@@ -485,6 +489,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _4_exotic {
@@ -561,8 +566,10 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _1_combinatoric_api {
@@ -713,7 +720,7 @@
                     //! ```
                     //! 
                     //! The switch parser we just made implements trait [`Parser`] and to run it you convert it to [`OptionParser`] with
-                    //! [`Parser::to_options`] and run it with [`OptionParser::run`]
+                    //! [`Parser::to_options`] and run it with [`OptionParser::run_with`]
                     //! 
                     //! Full example with some sample inputs and outputs:
                     #![cfg_attr(not(doctest), doc = include_str!("docs2/compose_basic_switch.md"))]
@@ -739,6 +746,7 @@
                     //!   </td>
                     //! </tr></table>
                     //! 
+                #[cfg(doc)]
                 use crate::*;
                 }
                 pub mod _1_argument {
@@ -790,7 +798,7 @@
                     //! }
                     //! ```
                     //! 
-                    //! You can use any type for as long as it implements [`FromStr`]. To parse items that don't
+                    //! You can use any type for as long as it implements [`FromStr`](std::str::FromStr). To parse items that don't
                     //! implement it you can first parse a `String` or `OsString` and then use [`Parser::parse`], see
                     //! [the next chapter](super::super::_1_chaining) on how to do that.
                     //! 
@@ -818,6 +826,7 @@
                     //!   </td>
                     //! </tr></table>
                     //! 
+                #[cfg(doc)]
                 use crate::*;
                 }
                 pub mod _2_positional {
@@ -866,8 +875,10 @@
                     //!   </td>
                     //! </tr></table>
                     //! 
+                #[cfg(doc)]
                 use crate::*;
                 }
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _1_chaining {
@@ -1015,6 +1026,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _2_combining {
@@ -1125,6 +1137,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _3_subcommands {
@@ -1180,6 +1193,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _4_decorating {
@@ -1237,8 +1251,10 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _2_derive_api {
@@ -1354,6 +1370,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _1_custom_names {
@@ -1417,6 +1434,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _2_custom_consumers {
@@ -1463,6 +1481,8 @@
                 //! 
                 //! ```no_run
                 //! # use bpaf::*;
+                //! use std::process::ExitCode;
+                //! 
                 //! #[derive(Debug, Clone, Bpaf)]
                 //! #[bpaf(options)]
                 //! pub struct Options {
@@ -1471,9 +1491,8 @@
                 //!     argument: usize,
                 //! }
                 //! 
-                //! fn main() {
-                //!     let opts = options().run();
-                //!     println!("{:?}", opts)
+                //! fn main() -> ExitCode {
+                //!     options().run_with(|opts| println!("{opts:?}"))
                 //! }
                 //! ```
                 //!
@@ -1498,6 +1517,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _3_postpr {
@@ -1551,6 +1571,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _4_enums_and_structs {
@@ -1607,6 +1628,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _5_generate {
@@ -1641,6 +1663,8 @@
                 //! 
                 //! ```no_run
                 //! # use bpaf::*;
+                //! use std::process::ExitCode;
+                //! 
                 //! #[derive(Debug, Clone, Bpaf)]
                 //! #[bpaf(options, generate(my_options))]
                 //! pub struct Options {
@@ -1649,9 +1673,8 @@
                 //! }
                 //! 
                 //! 
-                //! fn main() {
-                //!     let opts = my_options().run();
-                //!     println!("{:?}", opts);
+                //! fn main() -> ExitCode {
+                //!     my_options().run_with(|opts| println!("{opts:?}"))
                 //! }
                 //! ```
                 //!
@@ -1676,6 +1699,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _6_nesting {
@@ -1756,6 +1780,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _7_commands {
@@ -1808,6 +1833,7 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
             pub mod _8_cargo {
@@ -1836,6 +1862,8 @@
                 //! 
                 //! ```no_run
                 //! # use bpaf::*;
+                //! use std::process::ExitCode;
+                //! 
                 //! #[derive(Debug, Clone, Bpaf)]
                 //! #[bpaf(options("asm"))]
                 //! pub struct Options {
@@ -1844,9 +1872,8 @@
                 //! }
                 //! 
                 //! 
-                //! fn main() {
-                //!     let opts = options().run();
-                //!     println!("{:?}", opts);
+                //! fn main() -> ExitCode {
+                //!     options().run_with(|opts| println!("{opts:?}"))
                 //! }
                 //! ```
                 //!
@@ -1868,8 +1895,10 @@
                 //!   </td>
                 //! </tr></table>
                 //! 
+            #[cfg(doc)]
             use crate::*;
             }
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _3_picking_type {
@@ -1909,6 +1938,7 @@
             //! 
             //! ```no_run
             //! # use std::str::FromStr;
+            //! use std::process::ExitCode;
             //! # use bpaf::*;
             //! #[derive(Debug, Clone, Copy)]
             //! pub struct Ratio(u8);
@@ -1931,8 +1961,8 @@
             //!     ratio: Ratio
             //! }
             //! 
-            //! fn main() {
-            //!     println!("{:?}", options().run());
+            //! fn main() -> ExitCode {
+            //!     options().run_with(|opts| println!("{opts:?}"))
             //! }
             //! ```
             //! 
@@ -1949,18 +1979,16 @@
             //!     Llvm
             //! }
             //! 
-            //! fn main() {
-            //!     let format = output_format().run();
-            //! 
+            //! fn main() -> ExitCode {
             //!     // `rustc` ensures you handle each case, parser won't try to consume
             //!     // combinations of flags it can't represent. For example it won't accept
             //!     // both `--intel` and `--att` at once
             //!     // (unless it can collect multiple of them in a vector)
-            //!     match format {
+            //!     output_format().run_with(|format| match format {
             //!         OutputFormat::Intel => ...,
             //!         OutputFormat::Att => ...,
             //!         OutputFormat::Llvm => ...,
-            //!     }
+            //!     })
             //! }
             //! ```
             //! 
@@ -1977,19 +2005,20 @@
             //!     llvm: bool,
             //! }
             //! 
-            //! fn main() {
-            //!     let format = output_format().run();
-            //!     // what happens when none matches? Or all of them?
-            //!     // What happens when you add a new output format?
-            //!     if format.intel {
-            //!         ...
-            //!     } else if format.att {
-            //!         ...
-            //!     } else if format.llvm {
-            //!         ...
-            //!     } else {
-            //!         // can this branch be reached?
-            //!     }
+            //! fn main() -> ExitCode {
+            //!     output_format().run_with(|format| {
+            //!         // what happens when none matches? Or all of them?
+            //!         // What happens when you add a new output format?
+            //!         if format.intel {
+            //!             ...
+            //!         } else if format.att {
+            //!             ...
+            //!         } else if format.llvm {
+            //!             ...
+            //!         } else {
+            //!             // can this branch be reached?
+            //!         }
+            //!     })
             //! }
             //! ```
             //! 
@@ -2051,8 +2080,10 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
+    #[cfg(doc)]
     use crate::*;
     }
     pub mod _2_howto {
@@ -2136,7 +2167,8 @@
             //!     let help = options()
             //!         .run_inner(&["--help"])
             //!         .unwrap_err()
-            //!         .unwrap_stdout();
+            //!         .into_stdout()
+            //!         .unwrap();
             //!     let expected_help = "\
             //! Usage --user=ARG
             //! <skip>
@@ -2158,7 +2190,7 @@
             //! cases using a static slice with strings is enough.
             //! 
             //! Easiest way to consume [`ParseFailure`] for testing purposes is with
-            //! [`ParseFailure::unwrap_stderr`] and [`ParseFailure::unwrap_stdout`] - result will lack any colors
+            //! [`ParseFailure::into_stderr`] and [`ParseFailure::into_stdout`] - result will lack any colors
             //! even with them enabled which makes testing easier.
             //! 
             //! Successful result parse produces a value, "failed" parse produces stdout or stderr outputs -
@@ -2182,6 +2214,7 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _1_completion {
@@ -2270,8 +2303,10 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
+    #[cfg(doc)]
     use crate::*;
     }
     pub mod _3_cookbook {
@@ -2396,6 +2431,7 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _01_dd {
@@ -2457,6 +2493,7 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _02_xorg {
@@ -2516,6 +2553,7 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _03_command_chaining {
@@ -2568,6 +2606,7 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _04_multi_value {
@@ -2619,6 +2658,7 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _05_struct_groups {
@@ -2686,6 +2726,7 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _06_multi_flag {
@@ -2737,6 +2778,7 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _07_skip_positional {
@@ -2788,6 +2830,7 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _08_cargo_helper {
@@ -2813,7 +2856,7 @@
             //! 
             //! #### Implementing cargo commands
             //! 
-            //! With [`cargo_helper`](crate::batteries::cargo_helper) you can use your application as a `cargo` command.
+            //! With [`cargo_helper`] you can use your application as a `cargo` command.
             //! You will need to enable `batteries` feature while importing `bpaf`.
             //! 
             #![cfg_attr(not(doctest), doc = include_str!("docs2/cargo_helper.md"))]
@@ -2839,6 +2882,7 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
         pub mod _09_numeric_flags {
@@ -2865,15 +2909,13 @@
             //! combined with `req_flag`, you can also parse all of then using [`any`]
             //! 
             //! ```no_run
+            //! use std::process::ExitCode;
+            //! 
             //! use bpaf::{doc::Style, *};
             //! 
             //! fn compression() -> impl Parser<usize> {
             //!     any::<isize, _, _>("COMP", |x: isize| {
-            //!         if (-9..=-1).contains(&x) {
-            //!             Some(x.abs().try_into().unwrap())
-            //!         } else {
-            //!             None
-            //!         }
+            //!         (-9..=-1).contains(&x).then(|| x.unsigned_abs())
             //!     })
             //!     .metavar(&[
             //!         ("-1", Style::Literal),
@@ -2884,10 +2926,8 @@
             //!     .anywhere()
             //! }
             //! 
-            //! fn main() {
-            //!     let opts = compression().to_options().run();
-            //! 
-            //!     println!("{:?}", opts);
+            //! fn main() -> ExitCode {
+            //!     compression().to_options().run_with(|level| println!("{level}"))
             //! }
             //! ```
             //!
@@ -2909,8 +2949,10 @@
             //!   </td>
             //! </tr></table>
             //! 
+        #[cfg(doc)]
         use crate::*;
         }
+    #[cfg(doc)]
     use crate::*;
     }
     pub mod _4_explanation {
@@ -3168,7 +3210,7 @@
         //! of plain applicative functors - specifically [`parse`](Parser::parse) is not and it is best
         //! though of as a function that takes one applicative and gives a different applicative back.
         //! The actual values will show up inside once `bpaf` starts running the [`OptionParser`] with
-        //! [`run`](OptionParser::run).
+        //! [`run_with`](OptionParser::run_with).
         //! 
         //! ## Taking the results out
         //! 
@@ -3195,6 +3237,8 @@
         //!   </td>
         //! </tr></table>
         //! 
+    #[cfg(doc)]
     use crate::*;
     }
+#[cfg(doc)]
 use crate::*;

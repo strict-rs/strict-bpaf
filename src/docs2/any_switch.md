@@ -1,61 +1,60 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    turbo: bool,
-    backing: bool,
-    xinerama: bool,
-}
-
-fn toggle_option(name: &'static str, help: &'static str) -> impl Parser<bool> {
-    // parse +name and -name into a bool
-    any::<String, _, _>(name, move |s: String| {
-        if let Some(rest) = s.strip_prefix('+') {
-            (rest == name).then_some(true)
-        } else if let Some(rest) = s.strip_prefix('-') {
-            (rest == name).then_some(false)
-        } else {
-            None
-        }
-    })
-    // set a custom usage and help metavariable
-    .metavar(
-        &[
-            ("+", Style::Literal),
-            (name, Style::Literal),
-            (" | ", Style::Text),
-            ("-", Style::Literal),
-            (name, Style::Literal),
-        ][..],
-    )
-    // set a custom help description
-    .help(help)
-    // apply this parser to all unconsumed items
-    .anywhere()
+  turbo:    bool,
+  backing:  State,
+  xinerama: State,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let backing = toggle_option("backing", "Enable or disable backing")
-        .fallback(false)
-        .debug_fallback();
-    let xinerama = toggle_option("xinerama", "enable or disable Xinerama")
-        .fallback(true)
-        .debug_fallback();
-    let turbo = short('t')
-        .long("turbo")
-        .help("Engage the turbo mode")
-        .switch();
-    construct!(Options {
-        turbo,
-        backing,
-        xinerama,
-    })
-    .to_options()
+  let backing = toggle_option("backing", "Enable or disable backing")
+    .fallback(State::Off)
+    .debug_fallback();
+  let xinerama = toggle_option("xinerama", "enable or disable Xinerama")
+    .fallback(State::On)
+    .debug_fallback();
+  let turbo = short('t').long("turbo").help("Engage the turbo mode").switch();
+  construct!(Options {
+    turbo,
+    backing,
+    xinerama,
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub enum State {
+  On,
+  Off,
+}
+
+pub fn toggle_option(name: &'static str, help: &'static str) -> impl Parser<State> {
+  // parse +name and -name into a state
+  any::<String, _, _>(name, move |word| match word.strip_suffix(name)? {
+    "+" => Some(State::On),
+    "-" => Some(State::Off),
+    _ => None,
+  })
+  // set a custom usage and help metavariable
+  .metavar(
+    &[
+      ("+", Style::Literal),
+      (name, Style::Literal),
+      (" | ", Style::Text),
+      ("-", Style::Literal),
+      (name, Style::Literal),
+    ][..],
+  )
+  // set a custom help description
+  .help(help)
+  // apply this parser to all unconsumed items
+  .anywhere()
+}
+
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -63,55 +62,57 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// Engage the turbo mode
-    #[bpaf(short, long)]
-    turbo: bool,
-    #[bpaf(external(backing), fallback(false), debug_fallback)]
-    backing: bool,
-    #[bpaf(external(xinerama), fallback(true), debug_fallback)]
-    xinerama: bool,
+  /// Engage the turbo mode
+  #[bpaf(short, long)]
+  turbo:    bool,
+  #[bpaf(external(backing), fallback(State::Off), debug_fallback)]
+  backing:  State,
+  #[bpaf(external(xinerama), fallback(State::On), debug_fallback)]
+  xinerama: State,
 }
 
-fn toggle_option(name: &'static str, help: &'static str) -> impl Parser<bool> {
-    // parse +name and -name into a bool
-    any::<String, _, _>(name, move |s: String| {
-        if let Some(rest) = s.strip_prefix('+') {
-            (rest == name).then_some(true)
-        } else if let Some(rest) = s.strip_prefix('-') {
-            (rest == name).then_some(false)
-        } else {
-            None
-        }
-    })
-    // set a custom usage and help metavariable
-    .metavar(
-        &[
-            ("+", Style::Literal),
-            (name, Style::Literal),
-            (" | ", Style::Text),
-            ("-", Style::Literal),
-            (name, Style::Literal),
-        ][..],
-    )
-    // set a custom help description
-    .help(help)
-    // apply this parser to all unconsumed items
-    .anywhere()
+fn backing() -> impl Parser<State> {
+  toggle_option("backing", "Enable or disable backing")
 }
 
-fn backing() -> impl Parser<bool> {
-    toggle_option("backing", "Enable or disable backing")
+fn xinerama() -> impl Parser<State> {
+  toggle_option("xinerama", "enable or disable Xinerama")
 }
 
-fn xinerama() -> impl Parser<bool> {
-    toggle_option("xinerama", "enable or disable Xinerama")
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub enum State {
+  On,
+  Off,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+pub fn toggle_option(name: &'static str, help: &'static str) -> impl Parser<State> {
+  // parse +name and -name into a state
+  any::<String, _, _>(name, move |word| match word.strip_suffix(name)? {
+    "+" => Some(State::On),
+    "-" => Some(State::Off),
+    _ => None,
+  })
+  // set a custom usage and help metavariable
+  .metavar(
+    &[
+      ("+", Style::Literal),
+      (name, Style::Literal),
+      (" | ", Style::Text),
+      ("-", Style::Literal),
+      (name, Style::Literal),
+    ][..],
+  )
+  // set a custom help description
+  .help(help)
+  // apply this parser to all unconsumed items
+  .anywhere()
+}
+
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -129,11 +130,11 @@ $ app --help<br>
 <dt><tt><b>+backing</b></tt> | <tt><b>-backing</b></tt></dt>
 <dd>Enable or disable backing</dd>
 <dt></dt>
-<dd>[default: false]</dd>
+<dd>[default: Off]</dd>
 <dt><tt><b>+xinerama</b></tt> | <tt><b>-xinerama</b></tt></dt>
 <dd>enable or disable Xinerama</dd>
 <dt></dt>
-<dd>[default: true]</dd>
+<dd>[default: On]</dd>
 <dt><tt><b>-h</b></tt>, <tt><b>--help</b></tt></dt>
 <dd>Prints help information</dd>
 </dl>
@@ -158,7 +159,7 @@ Parser obeys the defaults
 
 <div class='bpaf-doc'>
 $ app <br>
-Options { turbo: false, backing: false, xinerama: true }
+Options { turbo: false, backing: Off, xinerama: On }
 </div>
 
 
@@ -167,7 +168,7 @@ And can handle custom values
 
 <div class='bpaf-doc'>
 $ app --turbo -xinerama +backing<br>
-Options { turbo: true, backing: true, xinerama: false }
+Options { turbo: true, backing: On, xinerama: Off }
 </div>
 
 

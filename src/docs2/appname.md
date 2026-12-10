@@ -1,25 +1,25 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    user: String,
-    appname: String,
+  user:    String,
+  appname: String,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let user = short('u')
-        .long("user")
-        .help("Specify user name")
-        // you can specify exact type argument should produce
-        // for as long as it implements `FromStr`
-        .argument::<String>("NAME");
+  let user = short('u')
+    .long("user")
+    .help("Specify user name")
+    // you can specify exact type argument should produce
+    // for as long as it implements `FromStr`
+    .argument::<String>("NAME");
 
-    construct!(Options { user, appname() }).to_options()
+  construct!(Options { user, appname() }).to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -27,20 +27,20 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
 pub struct Options {
-    /// Specify user name
-    #[bpaf(short, long, argument::<String>("NAME"))]
-    user: String,
+  /// Specify user name
+  #[bpaf(short, long, argument::<String>("NAME"))]
+  user: String,
 
-    /// Specify user age
-    #[bpaf(external)]
-    appname: String,
+  /// Specify user age
+  #[bpaf(external)]
+  appname: String,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

@@ -1,0 +1,38 @@
+//
+use std::path::PathBuf;
+
+//
+use bpaf::OptionParser;
+use bpaf::Parser as _;
+use bpaf::construct;
+use bpaf::short;
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub(super) enum Output {
+  ToFile(PathBuf),
+  ToConsole,
+}
+pub(super) fn options() -> OptionParser<(usize, Output, bool)> {
+  // In most cases you don't keep `Cx<Named>` around long enough
+  // to assign it a name
+  let size = short('s').long("size").help("Maximum size to process").argument("SIZE");
+
+  // but it can be useful if you want to have several arguments
+  // sharing exact set of names - for example a switch (req_flag)
+  // and an argument;
+  let names = short('o').long("output");
+
+  let to_file = names.clone().help("Save output to file").argument("PATH").map(Output::ToFile);
+  let to_console = names.help("Print output to console").req_flag(Output::ToConsole);
+
+  // when combining multiple parsers that can conflict with each other
+  // it's a good idea to put more general first:
+  let output = construct!([to_file, to_console]);
+
+  let verbose = short('v')
+    .long("verbose")
+    .long("detailed")
+    .help("Produce a detailed report")
+    .switch();
+
+  construct!(size, output, verbose).to_options()
+}

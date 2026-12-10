@@ -1,14 +1,16 @@
 
 ```no_run
-use bpaf::*;
+use bpaf::OptionParser;
+use bpaf::Parser as _;
+use bpaf::positional;
 
 pub fn options() -> OptionParser<String> {
-    let simple = positional("URL").help("Url to open");
-    simple.to_options()
+  let simple = positional("URL").help("Url to open");
+  simple.to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

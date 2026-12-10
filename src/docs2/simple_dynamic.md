@@ -3,67 +3,84 @@
 ```no_run
 //! Simple dynamic completion example
 
-#![allow(dead_code)]
-use bpaf::*;
+use std::io;
+use std::io::Write as _;
+use std::process::ExitCode;
 
+use bpaf::Bpaf;
+
+/// Known crates with their descriptions
+const CRATES: [(&str, &str); 9] = [
+  ("cargo-hackerman", "Workspace hack management and package/feature query"),
+  ("cargo-prebuilt", "Download prebuilt crate binaries"),
+  ("cargo-show-asm", "Display generated assembly"),
+  ("cargo-supply-chain", "Gather author, contributor, publisher data on crates"),
+  ("chezmoi_modify_manager", "Chezmoi addon to patch ini files"),
+  ("xvf", "Easy archive extraction"),
+  ("newdoc", "Generate pre-populated module files"),
+  ("nust64", "Tools for compiling a Rust project into an N64 ROM"),
+  ("uggo", "CLI tool to query builds from u.gg"),
+];
+
+/// Suggest crates with names that start with the input
+#[allow(
+  clippy::single_call_fn,
+  reason = "`complete` attribute needs a function, this is the dynamic part of the example"
+)]
 fn crates(input: &String) -> Vec<(&'static str, Option<&'static str>)> {
-    let crates = [
-        (
-            "cargo-hackerman",
-            "Workspace hack management and package/feature query",
-        ),
-        ("cargo-prebuilt", "Download prebuilt crate binaries"),
-        ("cargo-show-asm", "Display generated assembly"),
-        (
-            "cargo-supply-chain",
-            "Gather author, contributor, publisher data on crates",
-        ),
-        ("chezmoi_modify_manager", "Chezmoi addon to patch ini files"),
-        ("xvf", "Easy archive extraction"),
-        ("newdoc", "Generate pre-populated module files"),
-        (
-            "nust64",
-            "Tools for compiling a Rust project into an N64 ROM",
-        ),
-        ("uggo", "CLI tool to query builds from u.gg"),
-    ];
-
-    crates
-        .iter()
-        .filter(|p| p.0.starts_with(input))
-        .map(|name| (name.0, Some(name.1)))
-        .collect::<Vec<_>>()
+  CRATES
+    .into_iter()
+    .filter(|known| known.0.starts_with(input))
+    .map(|known| (known.0, Some(known.1)))
+    .collect()
 }
 
 #[derive(Debug, Clone, Copy, Bpaf)]
 /// Format for generated report
 #[bpaf(fallback(Format::Text))]
 enum Format {
-    /// Generate report in JSON format
-    Json,
-    /// Generate report in XML format
-    Xml,
-    /// Generate report in plaintext format
-    Text,
+  /// Generate report in JSON format
+  Json,
+  /// Generate report in XML format
+  Xml,
+  /// Generate report in plaintext format
+  Text,
 }
 
 #[derive(Debug, Clone, Bpaf)]
 #[bpaf(options)]
-pub struct Options {
-    /// Select crate for analysis
-    #[bpaf(long("crate"), argument("NAME"), complete(crates))]
-    name: String,
-    /// Include dependencies into report
-    dependencies: bool,
-    #[bpaf(external)]
-    format: Format,
-    /// Upload report to a url
-    #[bpaf(positional("URL"))]
-    upload: Option<String>,
+/// Generate a report
+struct Options {
+  /// Select crate for analysis
+  #[bpaf(long("crate"), argument("NAME"), complete(crates))]
+  name:         String,
+  /// Include dependencies into report
+  dependencies: bool,
+  /// Format for generated report
+  #[bpaf(external)]
+  format:       Format,
+  /// Upload report to a url
+  #[bpaf(positional("URL"))]
+  upload:       Option<String>,
 }
 
-fn main() {
-    println!("{:?}", options().run());
+fn main() -> ExitCode {
+  options().run_with(|opts| {
+    let mut stdout = io::stdout().lock();
+    match opts.format {
+      Format::Json => write!(stdout, "json")?,
+      Format::Xml => write!(stdout, "xml")?,
+      Format::Text => write!(stdout, "plaintext")?,
+    }
+    write!(stdout, " report about {}", opts.name)?;
+    if opts.dependencies {
+      write!(stdout, " and its dependencies")?;
+    }
+    if let Some(url) = opts.upload {
+      write!(stdout, " goes to {url}")?;
+    }
+    writeln!(stdout)
+  })
 }
 
 ```
@@ -77,42 +94,25 @@ Let's consider a simple application that performs crate analysis
 Application generates help message as usual
 
 
-<div class='bpaf-doc'>
-$ app --help<br>
-<p><b>Usage</b>: <tt><b>app</b></tt> <tt><b>--crate</b></tt>=<tt><i>NAME</i></tt> [<tt><b>--dependencies</b></tt>] [<tt><b>--json</b></tt> | <tt><b>--xml</b></tt> | <tt><b>--text</b></tt>] [<tt><i>URL</i></tt>]</p><p><div>
-<b>Format for generated report</b></div><dl><dt><tt><b>    --json</b></tt></dt>
-<dd>Generate report in JSON format</dd>
-<dt><tt><b>    --xml</b></tt></dt>
-<dd>Generate report in XML format</dd>
-<dt><tt><b>    --text</b></tt></dt>
-<dd>Generate report in plaintext format</dd>
-</dl>
-</p><p><div>
-<b>Available positional items:</b></div><dl><dt><tt><i>URL</i></tt></dt>
-<dd>Upload report to a url</dd>
-</dl>
-</p><p><div>
-<b>Available options:</b></div><dl><dt><tt><b>    --crate</b></tt>=<tt><i>NAME</i></tt></dt>
-<dd>Select crate for analysis</dd>
-<dt><tt><b>    --dependencies</b></tt></dt>
-<dd>Include dependencies into report</dd>
-<dt><tt><b>-h</b></tt>, <tt><b>--help</b></tt></dt>
-<dd>Prints help information</dd>
-</dl>
-</p>
-<style>
-div.bpaf-doc {
-    padding: 14px;
-    background-color:var(--code-block-background-color);
-    font-family: "Source Code Pro", monospace;
-    margin-bottom: 0.75em;
-}
-div.bpaf-doc dt { margin-left: 1em; }
-div.bpaf-doc dd { margin-left: 3em; }
-div.bpaf-doc dl { margin-top: 0; padding-left: 1em; }
-div.bpaf-doc  { padding-left: 1em; }
-</style>
-</div>
+<pre>
+$ simple_dynamic --help
+Generate a report
+
+Usage: simple_dynamic --crate=NAME [--dependencies] [--json | --xml | --text] [URL]
+
+Format for generated report
+        --json          Generate report in JSON format
+        --xml           Generate report in XML format
+        --text          Generate report in plaintext format
+
+Available positional items:
+    URL                 Upload report to a url
+
+Available options:
+        --crate=NAME    Select crate for analysis
+        --dependencies  Include dependencies into report
+    -h, --help          Prints help information
+</pre>
 
 
 Shell (zsh in this case) with help of completion system can request possible items to type
@@ -171,6 +171,7 @@ cargo-hackerman          -- Workspace hack management and package/feature query
 cargo-prebuilt           -- Download prebuilt crate binaries
 cargo-show-asm           -- Display generated assembly
 cargo-supply-chain       -- Gather author, contributor, publisher data on crates
+
 chezmoi_modify_manager   -- Chezmoi addon to patch ini files
 xvf                      -- Easy archive extraction
 newdoc                   -- Generate pre-populated module files
@@ -204,9 +205,9 @@ And as soon as there's enough to identify input in a unique way - shell would su
 Outside of generating completion info - `complete` annotation does not affect the results
 
 
-<div class='bpaf-doc'>
-$ app --json --crate cargo-hackerman<br>
-Options { name: "cargo-hackerman", dependencies: false, format: Json, upload: None }
-</div>
+<pre>
+$ simple_dynamic --json --crate cargo-hackerman
+json report about cargo-hackerman
+</pre>
 
 </details>

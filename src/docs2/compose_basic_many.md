@@ -1,17 +1,16 @@
 
 ```no_run
-use bpaf::*;
+use bpaf::OptionParser;
+use bpaf::Parser as _;
+use bpaf::long;
 
 pub fn options() -> OptionParser<Vec<u32>> {
-    let argument = long("argument")
-        .help("important argument")
-        .argument("ARG")
-        .many();
-    argument.to_options()
+  let argument = long("argument").help("important argument").argument("ARG").many();
+  argument.to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 

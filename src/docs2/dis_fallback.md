@@ -1,22 +1,25 @@
 <details><summary>Combinatoric example</summary>
 
 ```no_run
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Options {
-    jobs: usize,
+  jobs: usize,
 }
 
 pub fn options() -> OptionParser<Options> {
-    let jobs = long("jobs")
-        .help("Number of jobs")
-        .argument("JOBS")
-        .fallback(42)
-        .display_fallback();
-    construct!(Options { jobs }).to_options()
+  let jobs = long("jobs")
+    .help("Number of jobs")
+    .argument("JOBS")
+    .fallback(42)
+    .display_fallback();
+  construct!(Options {
+    jobs
+  })
+  .to_options()
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
@@ -24,17 +27,16 @@ fn main() {
 <details><summary>Derive example</summary>
 
 ```no_run
-#[derive(Debug, Clone, Bpaf)]
+#[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
 #[bpaf(options)]
-#[allow(dead_code)]
 pub struct Options {
-    /// Number of jobs
-    #[bpaf(argument("JOBS"), fallback(42), display_fallback)]
-    jobs: usize,
+  /// Number of jobs
+  #[bpaf(argument("JOBS"), fallback(42), display_fallback)]
+  jobs: usize,
 }
 
-fn main() {
-    println!("{:?}", options().run())
+fn main() -> std::process::ExitCode {
+  options().run_with(|opts| println!("{opts:?}"))
 }
 ```
 
