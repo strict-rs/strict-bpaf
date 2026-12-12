@@ -1,5 +1,6 @@
 [package]
 name = "bpaf_derive"
+publish = ["strict"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
