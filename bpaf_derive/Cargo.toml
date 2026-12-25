@@ -1,6 +1,7 @@
 [package]
 name = "bpaf_derive"
-publish = ["strict"]
+publish = ["cargo-strict"]
+include = ["/src/**/*.rs", "/README.md", "/LICENSE-APACHE", "/LICENSE-MIT"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,7 +18,7 @@ name = "bpaf_derive"
 proc-macro = true
 
 [dependencies]
-syn = { workspace = true, features = ["full", "extra-traits", "visit-mut"] }
+syn = { workspace = true, features = ["clone-impls", "derive", "extra-traits", "parsing", "printing", "proc-macro", "visit-mut"] }
 proc-macro2.workspace = true
 quote.workspace = true
 darling.workspace = true

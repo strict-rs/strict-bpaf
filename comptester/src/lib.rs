@@ -149,9 +149,22 @@ impl Session<'_> {
     // still starting up, the idle detector would trip on the echo and the shell would be killed
     // before it ever reaches a prompt.
     drain_until_idle(&output, &mut terminal, &mut stream, self.timeout)?;
-    stream.write_all(self.input.as_bytes())?;
-    stream.flush()?;
-    drain_until_idle(&output, &mut terminal, &mut stream, self.timeout)?;
+    // Let the editor paint the command line before pressing Tab. Otherwise
+    // that redraw can start the idle timer while completion is still running.
+    // Keep consecutive Tabs together for shells that list matches on the second.
+    let phases: [&str; 2] = self
+      .input
+      .find('\t')
+      .and_then(|at| self.input.split_at_checked(at))
+      .unwrap_or((self.input, ""))
+      .into();
+    for keys in phases {
+      if !keys.is_empty() {
+        stream.write_all(keys.as_bytes())?;
+        stream.flush()?;
+        drain_until_idle(&output, &mut terminal, &mut stream, self.timeout)?;
+      }
+    }
 
     match self.stop {
       Stop::Kill => process.kill(Signal::SIGKILL)?,
@@ -285,7 +298,8 @@ fn shell(program: &str, repository: &Path) -> Result<Command, CompletionError> {
   let examples = repository.join("target/release/examples");
   let search_path = env::join_paths(iter::once(examples).chain(env::split_paths(&inherited)))?;
   let mut command = Command::new(program);
-  let _command: &mut Command = command.env("PATH", search_path);
+  // The shell draws into our VT102 emulator even when the parent has no terminal.
+  let _command: &mut Command = command.env("PATH", search_path).env("TERM", "vt102");
   Ok(command)
 }
 

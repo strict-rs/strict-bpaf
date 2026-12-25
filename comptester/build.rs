@@ -79,7 +79,6 @@ fn main() -> Result<(), BuildError> {
     fs::set_permissions(directory, Permissions::from_mode(0o700))?;
   }
 
-  let functions = zsh_functions.display();
   let bash_scripts = combined_scripts("bash")?;
   let elvish_scripts = combined_scripts("elvish")?;
   let write = |directory: &Path, name: &str, text: &str| fs::write(directory.join(name), text);
@@ -88,7 +87,7 @@ fn main() -> Result<(), BuildError> {
     &zsh,
     ".zshenv",
     // tests run in parallel, `-D` keeps them from sharing a dump file
-    &format!("fpath=($fpath {functions})\nautoload -U +X compinit && compinit -D\nPS1='%% '\n"),
+    "fpath=($fpath \"$ZDOTDIR/functions\")\nautoload -U +X compinit && compinit -D\nPS1='%% '\n",
   )?;
   write(
     &fish,

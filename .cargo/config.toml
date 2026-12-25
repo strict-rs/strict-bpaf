@@ -1,10 +1,10 @@
+# Cargo config for this workspace.
+#
+# Aliases here become `cargo <alias>` subcommands usable anywhere inside the
+# workspace. Toolchain switches (`+nightly`) cannot live in aliases — put those
+# in the justfile.
+
 [alias]
-xbuild  = ["build",  "--workspace", "--all-targets", "--all-features", "--release"]
-xcheck  = ["check",  "--workspace", "--all-targets", "--all-features", "--locked"]
-xclippy = ["clippy", "--workspace", "--all-targets", "--all-features"]
-xdoc    = ["doc",    "--workspace", "--all-features", "--no-deps"]
-# Low-level Cargo primitives retained for direct diagnostic use.
-xtest   = ["test",   "--workspace", "--all-targets", "--all-features"]
 # Repository-specific extensions live in the `stask` crate. `cargo stask x`
 # expands to `cargo run --manifest-path stask/Cargo.toml --target-dir target --quiet -- x`,
 # which selects the runner by its manifest instead of by root workspace membership and
@@ -13,10 +13,26 @@ xtest   = ["test",   "--workspace", "--all-targets", "--all-features"]
 # installed `template` binary instead.
 stask = ["run", "--manifest-path", "stask/Cargo.toml", "--target-dir", "target", "--quiet", "--"]
 
+# Low-level Cargo primitives retained for direct diagnostic use.
+xtest   = ["test",   "--workspace", "--all-targets", "--all-features"]
+xcheck  = ["check",  "--workspace", "--all-targets", "--all-features"]
+xclippy = ["clippy", "--workspace", "--all-targets", "--all-features"]
+xdoc    = ["doc",    "--workspace", "--all-features", "--no-deps"]
+xbuild  = ["build",  "--workspace", "--all-targets", "--all-features", "--release"]
+
 [build]
 # Shared compiler flags for every workspace compilation.
 rustflags = ["--cfg=tokio_unstable"]
 
 [term]
-color   = "auto"
 verbose = false
+color   = "auto"
+
+# Future-expansion examples (commented; uncomment and edit as needed):
+#
+# [target.x86_64-unknown-linux-gnu]
+# linker = "clang"
+# rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+#
+# [registries.crates-io]
+# protocol = "sparse"
