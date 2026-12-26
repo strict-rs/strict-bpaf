@@ -656,7 +656,7 @@ where
     if (self.check)(&parsed) {
       Ok(parsed)
     } else {
-      Err(Error(Message::GuardFailed(args.current, self.message)))
+      Err(Error(Message::GuardFailed(args.current_index(), self.message)))
     }
   }
 

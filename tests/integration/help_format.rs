@@ -104,7 +104,7 @@ header
 header
 
 Available options:
-    -p, --parser=ARG  [env:BPAF_VARIABLE: N/A]
+    -p, --parser=ARG  [env: BPAF_VARIABLE]
     -h, --help        Prints help information
     -V, --version     Prints version information
 
@@ -479,9 +479,9 @@ Usage: [--fonts=DIR] [--system-fonts]
 
 Available options:
         --fonts=DIR     Load fonts from this directory
-                        [env:OIKOS_FONTS: N/A]
+                        [env: OIKOS_FONTS]
         --system-fonts  Search for additional fonts in system directories
-                        [env:OIKOS_SYSTEM_FONTS: not set]
+                        [env: OIKOS_SYSTEM_FONTS]
     -h, --help          Prints help information
 ",
   )
@@ -617,6 +617,48 @@ fn various_name_lengths_over2() -> Result<(), impl Debug> {
   lists_switch_named(
     "1234567890123456789",
     "    -a, --1234567890123456789  A\n    -h, --help  Prints help information\n",
+  )
+}
+
+#[test]
+fn adjacent_in_group_lists_only_described_children() -> Result<(), impl Debug> {
+  let tag = long("meow").req_flag(());
+  let name = positional::<String>("name").help("a");
+  let argument = positional::<String>("value").help("b");
+  let parser = construct!(tag, name, argument).adjacent().group_help("potato").to_options();
+  stdout(
+    &parser,
+    &["--help"],
+    "\
+Usage: --meow <name> <value>
+
+potato
+  --meow <name> <value>
+    <name>      a
+    <value>     b
+
+Available options:
+    -h, --help  Prints help information
+",
+  )
+}
+
+#[test]
+fn adjacent_without_descriptions_is_a_single_row() -> Result<(), impl Debug> {
+  let tag = long("meow").req_flag(());
+  let name = positional::<String>("name");
+  let argument = positional::<String>("value");
+  let parser = construct!(tag, name, argument).adjacent().to_options();
+  stdout(
+    &parser,
+    &["--help"],
+    "\
+Usage: --meow <name> <value>
+
+Available options:
+    --meow <name> <value>
+    -h, --help  Prints help information
+",
   )
 }
 

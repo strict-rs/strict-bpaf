@@ -3,7 +3,7 @@ As usual switch is optional, arguments are required
 > -a 42 -u Bobert
 
 
-Help displays only visible aliases (and a current value for env arguments)
+Help shows the visible names and the first environment variable name. The output is identical whether the variable is set or unset, and its value stays private.
 
 > --help
 

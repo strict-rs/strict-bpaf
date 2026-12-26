@@ -245,6 +245,17 @@ fn disambiguate_short(os: OsString, short: &str, short_flags: &[char], short_arg
   None
 }
 
+/// Origin of the single value currently being converted.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum ValueSource {
+  /// A positional word, command, or flag.
+  Item(usize),
+  /// A value consumed together with its preceding short or long option.
+  Named(usize),
+  /// The first configured variable with a value.
+  Environment(&'static str),
+}
+
 /// Command line arguments and which of them are parsed already
 #[derive(Clone, Debug)]
 #[doc(hidden)]
@@ -258,10 +269,8 @@ pub struct State {
   /// performance optimization mostly - tracks removed item and gives cheap `is_empty` and len
   remaining: usize,
 
-  /// Used to render an error message for [`parse`][crate::Parser::parse]
-  /// contains an index of a currently consumed item if we are parsing a single
-  /// item
-  pub(super) current: Option<usize>,
+  /// Source for conversion diagnostics, cleared when a parser combines items.
+  pub(super) current: Option<ValueSource>,
 
   /// path to current command, "deeper" parser should win in `or_else` branches
   pub(super) path: Vec<String>,
@@ -388,13 +397,21 @@ impl State {
     self.scope.clone().filter_map(move |ix| Some((ix, self.get(ix)?)))
   }
 
+  /// Position of the current value if it came from the argument list.
+  pub(super) const fn current_index(&self) -> Option<usize> {
+    match self.current {
+      Some(ValueSource::Item(index) | ValueSource::Named(index)) => Some(index),
+      Some(ValueSource::Environment(_)) | None => None,
+    }
+  }
+
   /// Mark an item as parsed
   pub(super) fn remove(&mut self, index: usize) {
     if self.get(index).is_some()
       && let Some(one) = self.progress.get_mut(index)
     {
       *one = ItemState::Parsed;
-      self.current = Some(index);
+      self.current = Some(ValueSource::Item(index));
       self.remaining = self.remaining.saturating_sub(1);
     }
   }
@@ -513,6 +530,7 @@ impl State {
     let taken = word.clone();
     self.remove(key_ix);
     self.remove(val_ix);
+    self.current = Some(ValueSource::Named(val_ix));
     Ok(Some(taken))
   }
 
@@ -566,7 +584,7 @@ impl State {
   /// check if bpaf tries to complete last consumed element
   #[cfg(feature = "autocomplete")]
   pub(super) fn touching_last_remove(&self) -> bool {
-    self.comp.is_some() && self.current.map(|ix| ix.saturating_add(1)) == Some(self.items.len())
+    self.comp.is_some() && self.current_index().map(|ix| ix.saturating_add(1)) == Some(self.items.len())
   }
 
   /// Completions collected so far, when enabled

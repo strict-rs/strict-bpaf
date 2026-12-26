@@ -57,6 +57,7 @@ use std::str::FromStr;
 
 use super::arg::Arg;
 use super::args::State;
+use super::args::ValueSource;
 use super::buffer::Doc;
 #[cfg(feature = "autocomplete")]
 use super::complete_gen::Complete;
@@ -162,9 +163,9 @@ impl Named {
     })
   }
 
-  /// Value of the first environment variable that is set
-  fn env_value(&self) -> Option<OsString> {
-    self.envs().find_map(env::var_os)
+  /// Name and value of the first environment variable that is set
+  fn env_value(&self) -> Option<(&'static str, OsString)> {
+    self.envs().find_map(|name| env::var_os(name).map(|word| (name, word)))
   }
 
   /// Explain that a flag or an argument is missing. Total by construction: when there is no
@@ -498,7 +499,7 @@ impl<T> Parser<T> for Command<T> {
       return Err(Error(Message::Missing(Vec::new())));
     }
 
-    if let Some(current) = args.current {
+    if let Some(current) = args.current_index() {
       args.set_scope(current..args.scope().end);
     }
     args.path.push(self.name.to_owned());
@@ -727,11 +728,12 @@ impl TakeWord for NamedWord {
     if let Some(word) = taken? {
       return Ok(word);
     }
-    let from_env = self.named.env_value();
-    if from_env.is_some() {
-      args.current = None;
-    }
-    from_env.ok_or_else(|| self.named.missing(args, |name| self.item(name)))
+    let (name, word) = self
+      .named
+      .env_value()
+      .ok_or_else(|| self.named.missing(args, |name| self.item(name)))?;
+    args.current = Some(ValueSource::Environment(name));
+    Ok(word)
   }
 
   fn word_meta(&self) -> Meta {

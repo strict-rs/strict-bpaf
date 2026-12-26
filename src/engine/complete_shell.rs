@@ -9,7 +9,6 @@ use super::args::State;
 use super::complete_gen::ShowComp;
 use super::error::Error;
 use super::meta::Meta;
-use super::meta_help::quoted;
 use super::parser::Parser;
 
 /// Text quoted for a shell
@@ -260,6 +259,12 @@ pub(super) fn render_bash(items: &[ShowComp<'_>], ops: &[ShellComp], full_lit: &
     out.push(format!("COMPREPLY+=({})\n", quote(&candidate.to_string())));
   }
   out.concat()
+}
+
+/// Text in double quotes with special characters escaped for completion diagnostics.
+fn quoted(text: &str) -> String {
+  let escaped = text.split('\'').map(|part| part.escape_debug().to_string()).collect::<Vec<_>>();
+  format!("\"{}\"", escaped.join("'"))
 }
 
 /// Describe shell completion the way tests expect it

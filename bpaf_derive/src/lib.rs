@@ -1,6 +1,6 @@
 //! # Derive macro for bpaf command line parser
 //!
-//! For documentation refer to `bpaf` library docs: <https://docs.rs/bpaf/latest/bpaf/>
+//! Enable `derive` on `bpaf` from `cargo-strict` to select its matching macro.
 
 /// The `parse → lower → codegen` pipeline behind the derive.
 mod derive;
@@ -16,7 +16,7 @@ trait ParserExpansion {
 
 /// Derive macro for bpaf command line parser
 ///
-/// For documentation refer to bpaf library: <https://docs.rs/bpaf/latest/bpaf/>
+/// See the [derive example](https://github.com/strict-rs/strict-bpaf/blob/strict/src/docs2/derive_basic_intro.md).
 #[allow(
   clippy::single_call_fn,
   reason = "rustc registers this procedural-macro entry point rather than calling it through Rust source"

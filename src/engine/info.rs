@@ -341,7 +341,7 @@ impl<T> OptionParser<T> {
 
   /// Make a help message
   fn render_help(&self, args: &State) -> Result<Doc, InvariantViolation> {
-    render_help(&args.path, &self.info, &self.inner.meta(), true)
+    render_help(&args.path, &self.info, &self.inner.meta())
   }
 
   /// Get first line of description if Available
@@ -884,7 +884,7 @@ fn collect_help(app: String, meta: &Meta, documentation: &Info) -> Doc {
 
   for section in sections {
     doc.block(Block::Header, |header| header.text(&section.path.join(" ")));
-    let help = render_help(&section.path, section.info, section.meta, false);
+    let help = render_help(&section.path, section.info, section.meta);
     doc.doc(&help.unwrap_or_else(|violation| Doc::from(violation.to_string().as_str())));
   }
   doc
@@ -945,7 +945,7 @@ fn collect_manpage(app: &str, meta: &Meta, documentation: &Info) -> Doc {
     let mut items = HelpItems::default();
     items.append_meta(section.meta);
     items.append_meta(&help_meta);
-    write_help_items(&mut doc, items, false);
+    write_help_items(&mut doc, items);
 
     if let Some(ref footer) = section.info.footer {
       doc.block(Block::Paragraph, |block| block.doc(footer));

@@ -308,7 +308,8 @@ impl Doc {
     reason = "shells get plain text without a trailing newline, for group titles as well as for help messages"
   )]
   pub(super) fn to_completion(&self) -> Option<String> {
-    Some(self.first_line()?.monochrome(false).trim_end().to_owned())
+    let line = self.first_line()?.render_console(false, Color::Monochrome, usize::MAX);
+    Some(line.trim_end().to_owned())
   }
 
   /// Surround everything `write` adds with a block

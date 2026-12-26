@@ -738,9 +738,9 @@ Usage: [-a] -c=B --bbbbb=CCC
 Available options:
     -a               help for a
     -c=B             help for b
-                     [env:BbBbB: N/A]
+                     [env: BbBbB]
         --bbbbb=CCC  help for ccc
-                     [env:ccccCCccc: N/A]
+                     [env: ccccCCccc]
     -h, --help       Prints help information
 ",
   )
@@ -1329,7 +1329,6 @@ fn fancy_negative() -> Result<(), impl Debug> {
 
   parses(&parser, &["-a=-20", "-c", "110"], (-20, 110))?;
 
-  // rendering is not great once you start inventing fancy combinations and don't provide help
   stdout(
     &parser,
     &["--help"],
@@ -1337,8 +1336,7 @@ fn fancy_negative() -> Result<(), impl Debug> {
 Usage: -a A [-c=C]
 
 Available options:
-  -a A
-
+    -a A
     -c=C
     -h, --help  Prints help information
 ",

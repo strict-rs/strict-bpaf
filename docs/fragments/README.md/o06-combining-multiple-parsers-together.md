@@ -1,14 +1,5 @@
-### Combining multiple parsers together
+### Combine parsers
 
-Once you have parsers for all the primitive fields figured out you can start combining them
-together to produce a parser for a final result - data type you designed in the step one.
-For derive API you apply annotations to data types with `#[derive(Bpaf)`\] and `#[bpaf(..)]`,
-with combinatoric API you use [`construct!`][__link45] macro.
+Use [`construct!`](src/docs2/compose_basic_construct.md) or annotate your type with `#[derive(Bpaf)]` and `#[bpaf(...)]`. Every field parser must succeed to construct a struct. An [enum](src/docs2/derive_basic_enum.md) selects one alternative. For choices built at runtime, [`choice_with`](src/engine/parser.rs) lets you set the error message for an empty list.
 
-All fields in a struct needs to be successfully parsed in order for the parser to succeed
-and only one variant from enum will consume its values at a time.
-
-You can use the [`adjacent`][__link46] annotation to parse multiple flags as an adjacent group allowing for
-more unusual scenarios such as multiple value arguments or chained commands, or [`start_adjacent`][__link47]
-for a left-anchored group that must begin at the current position with nothing unparsed to its
-left.
+Use [`adjacent`](src/docs2/adjacent_struct_4.md) on a group to keep related arguments together, for example when parsing multiple values or [chaining commands](src/docs2/adjacent_command.md). A regular adjacent group may skip over unrelated input to find its block. [`start_adjacent`](src/engine/structs.rs) requires the block to start at the current position with no unparsed items to its left.

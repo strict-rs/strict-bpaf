@@ -1,23 +1,9 @@
-### Improving user experience
+### Customize help and completion
 
-`bpaf` would use doc comments on fields and structures in derive mode and and values passed in
-various `help` methods to generate `--help` documentation, you can further improve it using
-those methods:
+`bpaf` builds `--help` from doc comments on derived types and fields, or from [`help`](src/docs2/help.md) on a builder.
 
-* [`hide_usage`][__link48] and [`hide`][__link49] - hide the parser from
-  generated *Usage* line or whole generated help
-* [`group_help`][__link50] and [`with_group_help`][__link51] -
-  add a common description shared by several parsers
-* [`custom_usage`][__link52] - customize usage for a primitive or composite parser
-* [`usage`][__link53] and [`with_usage`][__link54] lets you to
-  customize whole usage line as a whole either by completely overriding it or by building around it.
+- [`hide_usage`](src/docs2/hide_usage.md) omits a parser from the usage line. [`hide`](src/docs2/hide.md) hides it throughout the help.
+- [`group_help`](src/docs2/group_help.md) and [`with_group_help`](src/docs2/with_group_help.md) give several parsers a common description.
+- [`custom_usage`](src/docs2/custom_usage.md) controls one parser's usage. [`usage`](src/docs2/usage.md) replaces the entire line, and [`with_usage`](src/docs2/with_usage.md) lets you build on the generated line.
 
-By default with completion enabled `bpaf` would complete names for flags, arguments and
-commands. You can also generate completion for argument values, possible positionals, etc.
-This requires enabling **autocomplete** cargo feature.
-
-* [`complete`][__link55] and [`complete_shell`][__link56]
-
-And finally you can generate documentation for command line in markdown, html and manpage
-formats using [`render_markdown`][__link57], [`render_html`][__link58] and [`render_manpage`][__link59], for more detailed info see
-[`doc`][__link60] module
+With `autocomplete`, the shell can suggest flag, argument, and command names. Use [`complete`](src/docs2/complete.md) or `complete_shell` to suggest values. With `docgen`, [`OptionParser`](src/engine/info.rs) can render the same help as Markdown, HTML, or a manual page using `render_markdown`, `render_html`, or `render_manpage`.

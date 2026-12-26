@@ -104,14 +104,26 @@ impl Console {
   }
 
   /// Render all the tokens
-  pub(super) fn render(&mut self, tokens: &[Token]) {
+  pub(super) fn render(&mut self, mut tokens: &[Token]) {
     self.set_tabstop(tokens);
-    for token in tokens {
-      match *token {
-        Token::Text(ref text, style) => self.text(text, style),
-        Token::BlockStart(block) => self.start(block),
-        Token::BlockEnd(block) => self.end(block),
+    while let Some((token, tail)) = tokens.split_first() {
+      if *token == Token::BlockStart(Block::Section4)
+        && let Some(rest) = self.standalone_heading(tail)
+      {
+        tokens = rest;
+      } else {
+        self.render_token(token);
+        tokens = tail;
       }
+    }
+  }
+
+  /// Render one fragment at the current indentation.
+  fn render_token(&mut self, token: &Token) {
+    match *token {
+      Token::Text(ref text, style) => self.text(text, style),
+      Token::BlockStart(block) => self.start(block),
+      Token::BlockEnd(block) => self.end(block),
     }
   }
 
@@ -266,5 +278,30 @@ impl Console {
       Block::Paragraph => self.gap = Gap::Blank,
       Block::TermRef => self.tick(),
     }
+  }
+  /// A section immediately followed by its closing paragraph has no visible detail rows.
+  /// Render its syntax as a single row without widening the description column.
+  #[allow(
+    clippy::single_call_fn,
+    reason = "recognize a complete heading and its empty paragraph before consuming either from the console input"
+  )]
+  fn standalone_heading<'a>(&mut self, tokens: &'a [Token]) -> Option<&'a [Token]> {
+    let end = tokens.iter().position(|token| *token == Token::BlockEnd(Block::Section4))?;
+    let (heading, suffix) = tokens.split_at_checked(end)?;
+    let &[
+      Token::BlockEnd(Block::Section4),
+      Token::BlockStart(Block::Paragraph),
+      Token::BlockEnd(Block::Paragraph),
+      ref rest @ ..,
+    ] = suffix
+    else {
+      return None;
+    };
+    self.start(Block::ItemTerm);
+    for fragment in heading {
+      self.render_token(fragment);
+    }
+    self.end(Block::ItemTerm);
+    Some(rest)
   }
 }

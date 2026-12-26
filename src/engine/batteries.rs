@@ -171,5 +171,5 @@ where
     inner,
     info: documentation,
   } = parser;
-  render_help(&[], &documentation, &inner.meta(), true).map_or_else(|violation| violation.to_string(), |help| help.monochrome(false))
+  render_help(&[], &documentation, &inner.meta()).map_or_else(|violation| violation.to_string(), |help| help.monochrome(false))
 }

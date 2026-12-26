@@ -2240,11 +2240,10 @@
             //! `bpaf` implements shell completion to allow to automatically fill in not only flag and command
             //! names, but also argument and positional item values.
             //! 
-            //! 1. Enable `autocomplete` feature:
-            //! 
+            //! 1. Enable the `autocomplete` feature on the parser in `[dependencies]`.
             //! 
             //!    ```toml
-            //!    bpaf = { version = "0.9", features = ["autocomplete"] }
+            //!    bpaf = { version = "0.10.2", registry = "cargo-strict", features = ["autocomplete"] }
             //!    ```
             //! 
             //! 2. Decorate [`argument`](crate::Cx::argument) and [`positional`] parsers with

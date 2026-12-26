@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 use super::arg::Arg;
 use super::args::State;
+use super::args::ValueSource;
 use super::buffer::Doc;
 use super::buffer::Style;
 use super::color::Color;
@@ -73,7 +74,7 @@ pub(super) enum Message {
   NonStrictPos(Metavar),
 
   /// Parser provided by user failed to parse a value
-  ParseFailed(Option<usize>, String),
+  ParseFailed(Option<ValueSource>, String),
 
   /// Parser provided by user failed to validate a value
   GuardFailed(Option<usize>, &'static str),
@@ -337,6 +338,32 @@ fn textual_part(args: &State, ix: Option<usize>) -> Option<String> {
   }
 }
 
+/// Show an empty option value with the spelling that supplied it.
+/// A positional word can follow a switch without belonging to it.
+#[allow(
+  clippy::single_call_fn,
+  reason = "conversion diagnostics preserve the distinction between empty positional, separate, and attached values"
+)]
+fn failed_value(args: &State, source: &ValueSource) -> Option<String> {
+  let (index, named) = match *source {
+    ValueSource::Item(index) => (index, false),
+    ValueSource::Named(index) => (index, true),
+    ValueSource::Environment(name) => return Some(name.to_owned()),
+  };
+  let word = textual_part(args, Some(index))?;
+  if !word.is_empty() {
+    return Some(word);
+  }
+  if named
+    && let Some(option @ &(Arg::Short(_, attached, _) | Arg::Long(_, attached, _))) =
+      index.checked_sub(1).and_then(|key| args.items.get(key))
+  {
+    let separator = if attached { "=" } else { " " };
+    return Some(format!("{option}{separator}\"\""));
+  }
+  Some("\"\"".to_owned())
+}
+
 /// Was the same name used earlier?
 #[allow(
   clippy::single_call_fn,
@@ -570,9 +597,12 @@ impl Message {
       Self::ParseSome(message) | Self::ParseFail(message) => doc.text(message),
 
       // Error: couldn't parse FIELD: <FromStr message>
-      Self::ParseFailed(ix, message) => {
+      Self::ParseFailed(source, message) => {
         doc.text("couldn't parse");
-        if let Some(field) = textual_part(args, ix) {
+        if let Some(ValueSource::Environment(_)) = source {
+          doc.text(" the value of environment variable");
+        }
+        if let Some(field) = source.as_ref().and_then(|origin| failed_value(args, origin)) {
           doc.text(" ");
           doc.term(|term| term.invalid(&field));
         }

@@ -1,35 +1,25 @@
 <!-- Do not edit; generated file. -->
 
-# bpaf ![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue) [![bpaf on crates.io](https://img.shields.io/crates/v/bpaf)](https://crates.io/crates/bpaf) [![bpaf on docs.rs](https://docs.rs/bpaf/badge.svg)](https://docs.rs/bpaf) [![Source Code Repository](https://img.shields.io/badge/Code-On%20GitHub-blue?logo=GitHub)](https://github.com/pacak/bpaf) [![Rust Version: 1.100.0](https://img.shields.io/badge/rustc-1.100.0-orange.svg)](https://github.com/rust-lang/rust/releases/tag/1.100.0)
+# bpaf ![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue) [![Source Code Repository](https://img.shields.io/badge/Code-On%20GitHub-blue?logo=GitHub)](https://github.com/strict-rs/strict-bpaf) [![Rust Version: 1.100.0](https://img.shields.io/badge/rustc-1.100.0-orange.svg)](https://github.com/rust-lang/rust/releases/tag/1.100.0)
 
-Lightweight and flexible command line argument parser with derive and combinatoric style API
+Build a command-line parser with combinators or `#[derive(Bpaf)]`. Both use the same synchronous parser. Use `run_with` to return an exit code from `main` or `run` to handle a typed `RunFailure` yourself.
 
 ## Quick links
 
-* [Introduction][__link0] - features, design goals, restrictions
-* [Tutorials][__link1] - practical learning oriented information and
-  examples to get you started
-  * [Types of arguments][__link2] -
-    common types of line options and conventions (optional)
-  * [Combinatoric API][__link3]  -
-    Parse arguments without using proc macros
-  * [Derive API][__link4] -
-    Create a parser by defining a structure
-* [How-to and guides][__link5] - assumes familiarity with the basics and
-  explains how to concrete tasks
-* [Explanations][__link6] - theoretical information about abstractions
-  used by the library, oriented for understanding
-* [FAQ][__link7] - questions from library users
+- [Introduction and design goals](https://github.com/strict-rs/strict-bpaf/blob/strict/documentation/_documentation/_0_intro/index.md) and [types of arguments](https://github.com/strict-rs/strict-bpaf/blob/strict/documentation/_documentation/_1_tutorials/_0_types_of_arguments/index.md)
+- [Tutorials](https://github.com/strict-rs/strict-bpaf/tree/strict/documentation/_documentation/_1_tutorials) for the [combinator API](src/docs2/compose_basic_construct.md) and the [derive API](src/docs2/derive_basic_intro.md)
+- [Testing parsers](https://github.com/strict-rs/strict-bpaf/blob/strict/documentation/_documentation/_2_howto/_0_testing/index.md) and [configuring shell completion](https://github.com/strict-rs/strict-bpaf/blob/strict/documentation/_documentation/_2_howto/_1_completion/index.md)
+- [How parser composition works](https://github.com/strict-rs/strict-bpaf/blob/strict/documentation/_documentation/_4_explanation/index.md) and [upstream discussions](https://github.com/pacak/bpaf/discussions)
 
 ## A quick start
 
-Add `bpaf`, optionally with derive enabled
+Configure access to `cargo-strict`, then add the parser with derive support and colored help. Cargo selects the matching `bpaf_derive` release through the `derive` feature.
 
-```text
-$ cargo add bpaf -F derive,dull-color
+```sh
+cargo add bpaf@0.10.2 --registry cargo-strict --features derive,dull-color
 ```
 
-Use either derive or combinatoric API and try running it
+Choose either implementation below. Both accept a positional message and print the same help. To read the API reference for the selected version, run `cargo doc -p bpaf --all-features` from the parser checkout.
 
 <details><summary>Combinatoric example</summary>
 
@@ -113,205 +103,79 @@ div.bpaf-doc  { padding-left: 1em; }
 
 </details>
 
-### Consuming items - making `Parser`
+### Choose what to parse
 
-`bpaf` allows you to describe the parsers using a mix of two APIs: combinatoric and derive.
-Both APIs can achieve the same results, you can use one that better suits your needs. You can
-find documentation with more examples following those links.
+You can mix combinators and derives in one parser. For a named option, start a [`Cx<Named>` builder](src/docs2/short_long_env.md) with `short`, `long`, or `env`. Add aliases and `help`, then choose how to consume the option. An explicit argument takes precedence over its environment variable. Help displays the first variable name without revealing its value or whether it is set.
 
-* For an argument with a name you start a [`Cx<Named>`][__link8] builder from a combination of
-  [`short`][__link9], [`long`][__link10] and [`env`][__link11]. At the same time you can attach [`help`][__link12].
-* [`switch`][__link13] - simple switch that returns `true` if it’s present on a command line
-  and `false` otherwise.
-* [`flag`][__link14] - a variant of `switch` that lets you return one of two custom values,
-  for example `Color::On` and `Color::Off`.
-* [`req_flag`][__link15] - a variant of `switch` that only succeeds when its name is
-  present on a command line
-* [`argument`][__link16] - named argument containing a value, you can further customize
-  it with [`adjacent`][__link17]
-* [`positional`][__link18] - positional argument, you can further customize it with
-  [`strict`][__link19]
-* [`OptionParser::command`][__link20] - subcommand parser.
-* [`any`][__link21] and its specialized version [`literal`][__link22] are escape hatches that can parse anything
-  not fitting into usual classification.
-* [`pure`][__link23] and [`pure_with`][__link24] - a way to generate a value that can be composed without parsing
-  it from the command line.
+| Input | Parser | Result |
+| --- | --- | --- |
+| Optional switch | [`switch`](src/docs2/switch.md) or [`flag`](src/docs2/flag.md) | A Boolean or one of two values you supply |
+| Required flag | [`req_flag`](src/docs2/req_flag.md) | Your value when the flag is present |
+| Named value | [`argument`](src/docs2/argument.md) | A typed value. Use [`adjacent`](src/docs2/adjacent_argument.md) to require a single word such as `--size=4`. |
+| Positional value | [`positional`](src/docs2/positional.md) | A typed value. Use [`strict`](src/docs2/positional_strict.md) to require it after `--`. |
+| Subcommand | [`OptionParser::command`](src/docs2/command.md) | The result of the selected command's parser |
+| Other syntax | [`any`](src/docs2/any_simple.md) or [`literal`](src/docs2/any_literal.md) | A matching value or `()` for a fixed token |
+| No input | [`pure`](src/docs2/pure.md) or [`pure_with`](src/docs2/pure_with.md) | A constant or a computed value |
 
-### Transforming and changing parsers
+### Transform values and handle missing input
 
-By default primitive parsers gives you back a single `bool`, a single `PathBuf` or a single
-value produced by [`FromStr`][__link25] trait, etc. You can further transform it by chaining methods from
-[`Parser`][__link26] trait, some of those methods are applied automagically if you are using derive API.
+Each [`Parser`](src/engine/parser.rs) method acts on the preceding result. A primitive parser can return a `bool`, a `PathBuf`, or a value parsed with [`FromStr`](https://doc.rust-lang.org/std/str/trait.FromStr.html). Use [`map`](src/docs2/map.md) for an infallible conversion, [`parse`](src/docs2/parse.md) for a fallible conversion, and [`guard`](src/docs2/guard.md) to validate the result.
 
-`bpaf` distinguishes two types of parse failures - “value is absent” and “value is present but
-invalid”, most parsers listed in this section only handle the first type of failure by default,
-but you can use their respective `catch` method to handle the later one.
+For a numeric argument such as `--width 8`, decide what should happen when the user omits the option or supplies an invalid value.
 
-* [`fallback`][__link27] and [`fallback_with`][__link28] - return a
-  different value if parser fails to find what it is looking for. Generated help for former can
-  be updated to include default value using [`display_fallback`][__link29], [`debug_fallback`][__link30], or
-  [`format_fallback`][__link31].
-* [`optional`][__link32] - return `None` if value is missing instead of failing, see
-  also [`catch`][__link33].
-* [`many`][__link34], [`some`][__link35] and [`collect`][__link36] - collect
-  multiple values into a collection, usually a vector; bound the count with
-  [`take`][__link37], [`at_least`][__link38] or [`in_range`][__link39], and
-  recover from a partially consumed invalid value with [`catch`][__link40].
-* [`map`][__link41], [`parse`][__link42] and [`guard`][__link43] - transform
-  and/or validate value produced by a parser
-* [`to_options`][__link44] - finalize the parser and prepare to run it
+- [`optional`](src/docs2/optional.md) returns `None` for an absent option. `fallback` supplies a default, and `fallback_with` computes one. Show the default in help with [`display_fallback`](src/docs2/dis_fallback.md), [`debug_fallback`](src/docs2/deb_fallback.md), or [`format_fallback`](src/docs2/format_fallback.md).
+- An invalid number such as `--width wide` still fails. With [`optional().catch()`](src/docs2/optional_catch.md), a failed conversion restores the input for another parser. A bare `--width` still reports the missing argument.
+- [`many`](src/docs2/many.md), [`some`](src/docs2/some.md), and [`collect`](src/docs2/collect.md) gather repeated values. Bound the count with `take`, `at_least`, or `in_range`. [`catch`](src/docs2/many_catch.md) can stop a repetition and restore the failed attempt. The minimum count still applies.
 
-### Combining multiple parsers together
+Call [`to_options`](src/docs2/to_options.md) on the finished parser to get an `OptionParser`.
 
-Once you have parsers for all the primitive fields figured out you can start combining them
-together to produce a parser for a final result - data type you designed in the step one.
-For derive API you apply annotations to data types with `#[derive(Bpaf)`\] and `#[bpaf(..)]`,
-with combinatoric API you use [`construct!`][__link45] macro.
+### Combine parsers
 
-All fields in a struct needs to be successfully parsed in order for the parser to succeed
-and only one variant from enum will consume its values at a time.
+Use [`construct!`](src/docs2/compose_basic_construct.md) or annotate your type with `#[derive(Bpaf)]` and `#[bpaf(...)]`. Every field parser must succeed to construct a struct. An [enum](src/docs2/derive_basic_enum.md) selects one alternative. For choices built at runtime, [`choice_with`](src/engine/parser.rs) lets you set the error message for an empty list.
 
-You can use the [`adjacent`][__link46] annotation to parse multiple flags as an adjacent group allowing for
-more unusual scenarios such as multiple value arguments or chained commands, or [`start_adjacent`][__link47]
-for a left-anchored group that must begin at the current position with nothing unparsed to its
-left.
+Use [`adjacent`](src/docs2/adjacent_struct_4.md) on a group to keep related arguments together, for example when parsing multiple values or [chaining commands](src/docs2/adjacent_command.md). A regular adjacent group may skip over unrelated input to find its block. [`start_adjacent`](src/engine/structs.rs) requires the block to start at the current position with no unparsed items to its left.
 
-### Improving user experience
+### Customize help and completion
 
-`bpaf` would use doc comments on fields and structures in derive mode and and values passed in
-various `help` methods to generate `--help` documentation, you can further improve it using
-those methods:
+`bpaf` builds `--help` from doc comments on derived types and fields, or from [`help`](src/docs2/help.md) on a builder.
 
-* [`hide_usage`][__link48] and [`hide`][__link49] - hide the parser from
-  generated *Usage* line or whole generated help
-* [`group_help`][__link50] and [`with_group_help`][__link51] -
-  add a common description shared by several parsers
-* [`custom_usage`][__link52] - customize usage for a primitive or composite parser
-* [`usage`][__link53] and [`with_usage`][__link54] lets you to
-  customize whole usage line as a whole either by completely overriding it or by building around it.
+- [`hide_usage`](src/docs2/hide_usage.md) omits a parser from the usage line. [`hide`](src/docs2/hide.md) hides it throughout the help.
+- [`group_help`](src/docs2/group_help.md) and [`with_group_help`](src/docs2/with_group_help.md) give several parsers a common description.
+- [`custom_usage`](src/docs2/custom_usage.md) controls one parser's usage. [`usage`](src/docs2/usage.md) replaces the entire line, and [`with_usage`](src/docs2/with_usage.md) lets you build on the generated line.
 
-By default with completion enabled `bpaf` would complete names for flags, arguments and
-commands. You can also generate completion for argument values, possible positionals, etc.
-This requires enabling **autocomplete** cargo feature.
+With `autocomplete`, the shell can suggest flag, argument, and command names. Use [`complete`](src/docs2/complete.md) or `complete_shell` to suggest values. With `docgen`, [`OptionParser`](src/engine/info.rs) can render the same help as Markdown, HTML, or a manual page using `render_markdown`, `render_html`, or `render_manpage`.
 
-* [`complete`][__link55] and [`complete_shell`][__link56]
+### Run and test a parser
 
-And finally you can generate documentation for command line in markdown, html and manpage
-formats using [`render_markdown`][__link57], [`render_html`][__link58] and [`render_manpage`][__link59], for more detailed info see
-[`doc`][__link60] module
+Choose an [`OptionParser` method](src/engine/info.rs) according to who handles output and termination.
 
-### Testing your parsers and running them
+| Method | Successful parse | Help, completion, or error |
+| --- | --- | --- |
+| `run_with` | Call the handler once and return its exit code. | Print the message and return an exit code without calling the handler. |
+| `run` | Return `Ok(value)` for the caller to use. | Return [`RunFailure`](src/engine/error.rs) with the parse outcome and the result of writing the message. |
+| `run_inner` | Return the value parsed from supplied arguments. | Return `ParseFailure` so the caller can inspect or render it. |
 
-* [`OptionParser::run_with`][__link61] runs the parser on the arguments passed on the command line,
-  then your program with the parsed value, and gives you the exit code to return from `main`
-* [`OptionParser::run`][__link74] only runs the parser. After printing a help message or an error it
-  returns [`RunFailure`][__link75], which knows the exit code
-* [`check_invariants`][__link62] checks for a few invariants in the
-  parser `bpaf` relies on
-* [`run_inner`][__link63] runs the parser with custom [`Args`][__link64] you can create
-  either explicitly or implicitly using one of the [`From`][__link65] implementations, `Args` can be
-  customized with [`set_comp`][__link66] and [`set_name`][__link67].
-* [`ParseFailure`][__link68] contains the parse outcome, you can consume it either by hands or using one
-  of [`exit_code`][__link69], [`into_stdout`][__link70] and
-  [`into_stderr`][__link71]
+Help and completion normally succeed. A parse error or a failed write produces a failure status. Use `RunFailure::exit_code` to account for both the parse outcome and the write result.
+
+In tests, call `check_invariants` to detect invalid parser structures. Pass a slice directly to `run_inner` or build [`Args`](src/engine/args.rs) with `Args::from`. Set the program name with `set_name` and request completion with `set_comp` when `autocomplete` is enabled. Inspect `ParseFailure` directly or use `exit_code`, `into_stdout`, or `into_stderr`. The [outcome tests](https://github.com/strict-rs/strict-bpaf/blob/strict/tests/integration/outcomes.rs) exercise the exit status, output stream, and message.
 
 ### Cargo features
 
-* `derive`: adds a dependency on `bpaf_derive` crate and reexport `Bpaf` derive macro. You
-  need to enable it to use derive API. Disabled by default.
+The following features are opt-in.
 
-* `batteries`: helpers implemented with public `bpaf` API. Disabled by default.
+| Feature | What it enables |
+| --- | --- |
+| `derive` | The matching `bpaf_derive` dependency and the `bpaf::Bpaf` reexport |
+| `batteries` | [Helpers](src/engine/batteries.rs) built with the public parser API, including verbosity and toggle flags |
+| `autocomplete` | Shell completion for names and values |
+| `bright-color`, `dull-color` | Terminal styling for help and diagnostics. When both are enabled, `dull-color` takes precedence. |
+| `docgen` | [Documentation generation](src/engine/doc.rs) from your application's help |
+| `extradocs` | The parser tutorials, guides, and examples in local Rustdoc |
 
-* `autocomplete`: enables support for shell autocompletion. Disabled by default.
+Color support adds optional dependencies. To let application users select a palette at build time, forward the features in your `Cargo.toml`.
 
-* `bright-color`, `dull-color`: use more colors when printing `--help` and such. Enabling
-  either color feature adds some extra dependencies and might raise MRSV. If you are planning
-  to use this feature in a published app - it’s best to expose them as feature flags:
-  
-  ```toml
-  [features]
-  bright-color = ["bpaf/bright-color"]
-  dull-color = ["bpaf/dull-color"]
-  ```
-  
-  Disabled by default.
-
-* `docgen`: generate documentation from help declaration, see [`OptionParser::render_markdown`][__link72] and [`doc`][__link73]. Disabled by default.
-
-
- [__link0]: https://docs.rs/_documentation/latest/_documentation/?search=_0_intro
- [__link1]: https://docs.rs/_documentation/latest/_documentation/?search=_1_tutorials
- [__link10]: https://docs.rs/bpaf/0.10.0/bpaf/fn.long.html
- [__link11]: crate::env()
- [__link12]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
- [__link13]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx::switch
- [__link14]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx::flag
- [__link15]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx::req_flag
- [__link16]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx::argument
- [__link17]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
- [__link18]: https://docs.rs/bpaf/0.10.0/bpaf/fn.positional.html
- [__link19]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx::strict
- [__link2]: https://docs.rs/_documentation/latest/_documentation/?search=_1_tutorials::_0_types_of_arguments
- [__link20]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::command
- [__link21]: https://docs.rs/bpaf/0.10.0/bpaf/fn.any.html
- [__link22]: https://docs.rs/bpaf/0.10.0/bpaf/fn.literal.html
- [__link23]: https://docs.rs/bpaf/0.10.0/bpaf/fn.pure.html
- [__link24]: https://docs.rs/bpaf/0.10.0/bpaf/fn.pure_with.html
- [__link25]: https://doc.rust-lang.org/stable/std/?search=str::FromStr
- [__link26]: https://docs.rs/bpaf/0.10.0/bpaf/trait.Parser.html
- [__link27]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::fallback
- [__link28]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::fallback_with
- [__link29]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
- [__link3]: https://docs.rs/_documentation/latest/_documentation/?search=_1_tutorials::_1_combinatoric_api
- [__link30]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
- [__link31]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
- [__link32]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::optional
- [__link33]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
- [__link34]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::many
- [__link35]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::some
- [__link36]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::collect
- [__link37]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::take
- [__link38]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::at_least
- [__link39]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::in_range
- [__link4]: https://docs.rs/_documentation/latest/_documentation/?search=_1_tutorials::_2_derive_api
- [__link40]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
- [__link41]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::map
- [__link42]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::parse
- [__link43]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::guard
- [__link44]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::to_options
- [__link45]: crate::construct!
- [__link46]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
- [__link47]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx::start_adjacent
- [__link48]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::hide_usage
- [__link49]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::hide
- [__link5]: https://docs.rs/_documentation/latest/_documentation/?search=_2_howto
- [__link50]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::group_help
- [__link51]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::with_group_help
- [__link52]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::custom_usage
- [__link53]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::usage
- [__link54]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::with_usage
- [__link55]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::complete
- [__link56]: https://docs.rs/bpaf/0.10.0/bpaf/?search=Parser::complete_shell
- [__link57]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::render_markdown
- [__link58]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::render_html
- [__link59]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::render_manpage
- [__link6]: https://docs.rs/_documentation/latest/_documentation/?search=_4_explanation
- [__link60]: https://docs.rs/bpaf/0.10.0/bpaf/doc/index.html
- [__link61]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run_with
- [__link62]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::check_invariants
- [__link63]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run_inner
- [__link64]: https://docs.rs/bpaf/0.10.0/bpaf/?search=args::Args
- [__link65]: https://doc.rust-lang.org/stable/std/convert/trait.From.html
- [__link66]: https://docs.rs/bpaf/0.10.0/bpaf/?search=args::Args::set_comp
- [__link67]: https://docs.rs/bpaf/0.10.0/bpaf/?search=args::Args::set_name
- [__link68]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure
- [__link69]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::exit_code
- [__link7]: https://github.com/pacak/bpaf/discussions
- [__link70]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::into_stdout
- [__link71]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::ParseFailure::into_stderr
- [__link72]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::render_markdown
- [__link73]: https://docs.rs/bpaf/0.10.0/bpaf/?search=doc
- [__link74]: https://docs.rs/bpaf/0.10.0/bpaf/?search=info::OptionParser::run
- [__link75]: https://docs.rs/bpaf/0.10.0/bpaf/?search=error::RunFailure
- [__link8]: https://docs.rs/bpaf/0.10.0/bpaf/?search=cx::Cx
- [__link9]: https://docs.rs/bpaf/0.10.0/bpaf/fn.short.html
+```toml
+[features]
+bright-color = ["bpaf/bright-color"]
+dull-color = ["bpaf/dull-color"]
+```

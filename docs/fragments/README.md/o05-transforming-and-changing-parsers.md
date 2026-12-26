@@ -1,23 +1,11 @@
-### Transforming and changing parsers
+### Transform values and handle missing input
 
-By default primitive parsers gives you back a single `bool`, a single `PathBuf` or a single
-value produced by [`FromStr`][__link25] trait, etc. You can further transform it by chaining methods from
-[`Parser`][__link26] trait, some of those methods are applied automagically if you are using derive API.
+Each [`Parser`](src/engine/parser.rs) method acts on the preceding result. A primitive parser can return a `bool`, a `PathBuf`, or a value parsed with [`FromStr`](https://doc.rust-lang.org/std/str/trait.FromStr.html). Use [`map`](src/docs2/map.md) for an infallible conversion, [`parse`](src/docs2/parse.md) for a fallible conversion, and [`guard`](src/docs2/guard.md) to validate the result.
 
-`bpaf` distinguishes two types of parse failures - “value is absent” and “value is present but
-invalid”, most parsers listed in this section only handle the first type of failure by default,
-but you can use their respective `catch` method to handle the later one.
+For a numeric argument such as `--width 8`, decide what should happen when the user omits the option or supplies an invalid value.
 
-* [`fallback`][__link27] and [`fallback_with`][__link28] - return a
-  different value if parser fails to find what it is looking for. Generated help for former can
-  be updated to include default value using [`display_fallback`][__link29], [`debug_fallback`][__link30], or
-  [`format_fallback`][__link31].
-* [`optional`][__link32] - return `None` if value is missing instead of failing, see
-  also [`catch`][__link33].
-* [`many`][__link34], [`some`][__link35] and [`collect`][__link36] - collect
-  multiple values into a collection, usually a vector; bound the count with
-  [`take`][__link37], [`at_least`][__link38] or [`in_range`][__link39], and
-  recover from a partially consumed invalid value with [`catch`][__link40].
-* [`map`][__link41], [`parse`][__link42] and [`guard`][__link43] - transform
-  and/or validate value produced by a parser
-* [`to_options`][__link44] - finalize the parser and prepare to run it
+- [`optional`](src/docs2/optional.md) returns `None` for an absent option. `fallback` supplies a default, and `fallback_with` computes one. Show the default in help with [`display_fallback`](src/docs2/dis_fallback.md), [`debug_fallback`](src/docs2/deb_fallback.md), or [`format_fallback`](src/docs2/format_fallback.md).
+- An invalid number such as `--width wide` still fails. With [`optional().catch()`](src/docs2/optional_catch.md), a failed conversion restores the input for another parser. A bare `--width` still reports the missing argument.
+- [`many`](src/docs2/many.md), [`some`](src/docs2/some.md), and [`collect`](src/docs2/collect.md) gather repeated values. Bound the count with `take`, `at_least`, or `in_range`. [`catch`](src/docs2/many_catch.md) can stop a repetition and restore the failed attempt. The minimum count still applies.
+
+Call [`to_options`](src/docs2/to_options.md) on the finished parser to get an `OptionParser`.

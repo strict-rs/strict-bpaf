@@ -728,6 +728,16 @@ fn zsh_help_single_line_only() -> Result<(), impl Debug> {
 }
 
 #[test]
+fn completion_preserves_the_entire_first_line() -> Result<(), impl Debug> {
+  let first = "Choose a configuration file from the project directory or a parent directory containing the project settings";
+  let help = format!("{first}   \n\nThis paragraph belongs in full help.");
+  let item_a = short('a').help(help.as_str()).argument::<String>("X");
+  let item_b = short('b').switch();
+  let parser = construct!(item_a, item_b).to_options();
+  completes(&parser, &[""], &format!("-a\t-a=X\t\t{first}\n-b\t-b\t\t\n\n"))
+}
+
+#[test]
 fn shell_help_single_line_only() -> Result<(), impl Debug> {
   let item_a = short('a').help("hello 1\n\nworld").argument::<String>("X");
   let item_b = short('b').help("hello 2\n\nworld").argument::<String>("Y");

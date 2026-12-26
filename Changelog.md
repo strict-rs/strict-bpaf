@@ -1,5 +1,12 @@
 # Change Log
 
+## bpaf [0.10.2], bpaf_derive [0.10.2]
+
+- Show environment variable names in help without exposing values or set status. Identify the selected variable when conversion fails.
+- Distinguish a missing argument, an empty positional, and empty values passed with a space or an equals sign.
+- Keep adjacent syntax on a single row when it has no descriptions and omit undocumented children in titled groups.
+- Preserve the entire first line of shell completion text independently of help wrapping.
+
 ## bpaf [0.10.0], bpaf_derive [0.10.0] - 2026-06-14
 
 A deliberately breaking release. The headline change replaces the per-combinator parser zoo (`ParseFlag`, `ParseArgument`, `ParseMany`, …) with a single type-state builder, `Cx<I>`. Every constructor and combinator now returns some `Cx<…>`, and one blanket `impl Parser for Cx` makes it a parser exactly when its inner state is finished. Fluent chains and all method names / arities are unchanged — only **explicit type annotations** need updating. See [`MIGRATION.md`](MIGRATION.md) for a step-by-step upgrade guide with before/after examples.
@@ -32,6 +39,17 @@ A deliberately breaking release. The headline change replaces the per-combinator
 
 ### Tooling
 - Minimum supported Rust version is now 1.100 and the whole workspace moved to edition 2024.
+
+## bpaf [0.9.29] - 2026-11-12
+- include env variable name if we tried to parse a value from it and failed
+- don't include env variable contents in --help output to avoid leaking secrets
+
+## bpaf [0.9.28] - 2026-09-17
+- more consistent formatting for .adjacent() items (#461)
+- try harder not to corrupt completion output with very long help
+
+## bpaf [0.9.27], bpaf_derive [0.5.26] - 2026-07-29
+- improve error message if user passes an empty value to argument or positional
 
 ## bpaf [0.9.26], bpaf_derive [0.5.26] - 2026-05-13
 - Support struct level doc comments along with `adjacent` (#453)

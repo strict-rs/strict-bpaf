@@ -1,12 +1,12 @@
 ## A quick start
 
-Add `bpaf`, optionally with derive enabled
+Configure access to `cargo-strict`, then add the parser with derive support and colored help. Cargo selects the matching `bpaf_derive` release through the `derive` feature.
 
-```text
-$ cargo add bpaf -F derive,dull-color
+```sh
+cargo add bpaf@0.10.2 --registry cargo-strict --features derive,dull-color
 ```
 
-Use either derive or combinatoric API and try running it
+Choose either implementation below. Both accept a positional message and print the same help. To read the API reference for the selected version, run `cargo doc -p bpaf --all-features` from the parser checkout.
 
 <details><summary>Combinatoric example</summary>
 

@@ -1,16 +1,6 @@
 ## Quick links
 
-* [Introduction][__link0] - features, design goals, restrictions
-* [Tutorials][__link1] - practical learning oriented information and
-  examples to get you started
-  * [Types of arguments][__link2] -
-    common types of line options and conventions (optional)
-  * [Combinatoric API][__link3]  -
-    Parse arguments without using proc macros
-  * [Derive API][__link4] -
-    Create a parser by defining a structure
-* [How-to and guides][__link5] - assumes familiarity with the basics and
-  explains how to concrete tasks
-* [Explanations][__link6] - theoretical information about abstractions
-  used by the library, oriented for understanding
-* [FAQ][__link7] - questions from library users
+- [Introduction and design goals](https://github.com/strict-rs/strict-bpaf/blob/strict/documentation/_documentation/_0_intro/index.md) and [types of arguments](https://github.com/strict-rs/strict-bpaf/blob/strict/documentation/_documentation/_1_tutorials/_0_types_of_arguments/index.md)
+- [Tutorials](https://github.com/strict-rs/strict-bpaf/tree/strict/documentation/_documentation/_1_tutorials) for the [combinator API](src/docs2/compose_basic_construct.md) and the [derive API](src/docs2/derive_basic_intro.md)
+- [Testing parsers](https://github.com/strict-rs/strict-bpaf/blob/strict/documentation/_documentation/_2_howto/_0_testing/index.md) and [configuring shell completion](https://github.com/strict-rs/strict-bpaf/blob/strict/documentation/_documentation/_2_howto/_1_completion/index.md)
+- [How parser composition works](https://github.com/strict-rs/strict-bpaf/blob/strict/documentation/_documentation/_4_explanation/index.md) and [upstream discussions](https://github.com/pacak/bpaf/discussions)

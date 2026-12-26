@@ -6,6 +6,7 @@
 use std::ffi::OsString;
 use std::fmt::Debug;
 
+use bpaf::Bpaf;
 use bpaf::OptionParser;
 use bpaf::Parser as _;
 use bpaf::construct;
@@ -27,9 +28,22 @@ const VARIABLE: &str = "BPAF_SECRET_API_KEY";
 /// Value of [`VARIABLE`]
 const SECRET: &str = "top s3cr3t";
 
+/// Help is identical when the variable is missing and when it contains a secret.
+const KEY_HELP: &str = "\
+Usage: --key=KEY
+
+Available options:
+        --key=KEY  use this secret key two lines
+                   [env: BPAF_SECRET_API_KEY]
+    -h, --help     Prints help information
+";
+
 /// Run an ignored test with [`VARIABLE`] set to [`SECRET`]
 fn with_variable(test_path: &str) -> Result<(), ChildFailure> {
   run_child(test_path, |request| {
+    request.environment.push(EnvironmentChange::Remove {
+      name: OsString::from("BPAF_MISSING_KEY"),
+    });
     request.environment.push(EnvironmentChange::Set {
       name:  OsString::from(VARIABLE),
       value: OsString::from(SECRET),
@@ -80,18 +94,7 @@ Available options:
 
 #[test]
 fn env_variable_is_not_set() -> Result<(), impl Debug> {
-  stdout(
-    &secret_key(),
-    &["-h"],
-    "\
-Usage: --key=KEY
-
-Available options:
-        --key=KEY  use this secret key two lines
-                   [env:BPAF_SECRET_API_KEY: N/A]
-    -h, --help     Prints help information
-",
-  )
+  stdout(&secret_key(), &["-h"], KEY_HELP)
 }
 
 #[test]
@@ -104,21 +107,47 @@ fn env_variable() -> Result<(), ChildFailure> {
 fn env_variable_child() -> Result<(), impl Debug> {
   let parser = secret_key();
 
-  stdout(
-    &parser,
-    &["-h"],
-    "\
-Usage: --key=KEY
-
-Available options:
-        --key=KEY  use this secret key two lines
-                   [env:BPAF_SECRET_API_KEY = \"top s3cr3t\"]
-    -h, --help     Prints help information
-",
-  )?;
-
+  stdout(&parser, &["-h"], KEY_HELP)?;
   parses(&parser, &["--key", "secret"], "secret".to_owned())?;
   parses(&parser, &[], SECRET.to_owned())
+}
+
+#[test]
+fn conversion_identifies_the_selected_source() -> Result<(), ChildFailure> {
+  with_variable("environment::conversion_child")
+}
+
+#[test]
+#[ignore = "needs the nonnumeric value supplied by conversion_identifies_the_selected_source"]
+fn conversion_child() -> Result<(), impl Debug> {
+  #[derive(Debug, Clone, Eq, PartialEq, Bpaf)]
+  #[bpaf(options)]
+  struct Numeric {
+    #[bpaf(long, env("BPAF_SECRET_API_KEY"), argument("KEY"))]
+    key: u16,
+  }
+  let primary = long("key").env("BPAF_MISSING_KEY").env(VARIABLE).argument::<u16>("KEY");
+  let parser = primary
+    .map(|key| Numeric {
+      key,
+    })
+    .to_options();
+  [parser, numeric()].iter().try_for_each(|candidate| {
+    stderr(
+      candidate,
+      &[],
+      "couldn't parse the value of environment variable `BPAF_SECRET_API_KEY`: invalid digit found in\nstring",
+    )?;
+    stderr(
+      candidate,
+      &["--key", "five"],
+      "couldn't parse `five`: invalid digit found in string",
+    )?;
+    stderr(candidate, &["--key"], "`--key` requires an argument `KEY`")?;
+    parses(candidate, &["--key=7"], Numeric {
+      key: 7
+    })
+  })
 }
 
 #[test]

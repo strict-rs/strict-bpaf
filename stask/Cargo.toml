@@ -1,6 +1,6 @@
 [package]
 name = "stask"
-version = "0.10.1"
+version = "0.10.2"
 edition = "2024"
 authors = ["Michael Baykov <manpacket@gmail.com>"]
 repository = "https://github.com/strict-rs/strict-bpaf"
@@ -23,24 +23,20 @@ path = "src/main.rs"
 resolver = "3"
 
 [dependencies]
-template-stask = { version = "0.17.1", registry = "cargo-strict" }
+template-stask = { version = "0.17.2", registry = "cargo-strict" }
 
 [patch.cargo-strict]
 bpaf = { path = ".." }
-thiserror = { version = "2.1.3", registry = "cargo-upgrade" }
 
 [patch.crates-io]
-proc-macro2 = { version = "1.0.111", registry = "cargo-upgrade" }
+proc-macro2 = { version = "1.0.113", registry = "cargo-upgrade" }
 quote = { version = "1.0.50", registry = "cargo-upgrade" }
-syn = { version = "3.0.13", registry = "cargo-upgrade" }
-thiserror = { version = "2.1.3", registry = "cargo-upgrade" }
+syn = { version = "3.0.14", registry = "cargo-upgrade" }
+thiserror = { version = "2.1.2", registry = "cargo-strict" }
 
 [patch.strict]
-bpaf = { path = ".." }
-logos = { version = "0.17.2", registry = "cargo-strict" }
-thiserror = { version = "2.1.3", registry = "cargo-upgrade" }
-parking_lot = { version = "0.13.4", registry = "cargo-upgrade" }
-taplo = { version = "0.16.2", registry = "cargo-strict" }
+logos = { version = "0.17.3", registry = "cargo-strict" }
+thiserror = { version = "2.1.2", registry = "cargo-strict" }
 
 # ═════════════════════════════════════════════════════════════════════════════
 # Lint policy — rustc

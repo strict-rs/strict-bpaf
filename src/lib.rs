@@ -14,17 +14,18 @@
 //!   explains how to concrete tasks
 //! - [Explanations](_documentation::_4_explanation) - theoretical information about abstractions
 //!   used by the library, oriented for understanding
-//! - [FAQ](https://github.com/pacak/bpaf/discussions) - questions from library users
+//! - [Upstream discussions](https://github.com/pacak/bpaf/discussions) - questions from library
+//!   users
 
 //! # A quick start
 //!
-//! Add `bpaf`, optionally with derive enabled
+//! Configure `cargo-strict` and enable `derive` to use the matching `Bpaf` macro.
 //!
 //! ```text
-//! $ cargo add bpaf -F derive,dull-color
+//! cargo add bpaf@0.10.2 --registry cargo-strict --features derive,dull-color
 //! ```
 //!
-//! Use either derive or combinatoric API and try running it
+//! Both examples accept the same message and return the parser's exit code.
 #![cfg_attr(not(doctest), doc = include_str!("docs2/intro.md"))]
 
 //! ## Consuming items - making `Parser`
@@ -56,9 +57,9 @@
 //! value produced by [`FromStr`](std::str::FromStr) trait, etc. You can further transform it by chaining methods from
 //! [`Parser`] trait, some of those methods are applied automagically if you are using derive API.
 //!
-//! `bpaf` distinguishes two types of parse failures - "value is absent" and "value is present but
-//! invalid", most parsers listed in this section only handle the first type of failure by default,
-//! but you can use their respective `catch` method to handle the later one.
+//! For a numeric argument, a fallback supplies a value when the option is absent. A failed
+//! conversion still produces an error. Use `optional().catch()` to restore that input for another
+//! parser. An option missing its required argument still produces an error.
 //!
 //! - [`fallback`](Parser::fallback) and [`fallback_with`](Parser::fallback_with) - return a
 //!   different value if parser fails to find what it is looking for. Generated help for former can
@@ -78,7 +79,7 @@
 //!
 //! Once you have parsers for all the primitive fields figured out you can start combining them
 //! together to produce a parser for a final result - data type you designed in the step one.
-//! For derive API you apply annotations to data types with `#[derive(Bpaf)`] and `#[bpaf(..)]`,
+//! For derive API you apply annotations to data types with `#[derive(Bpaf)]` and `#[bpaf(..)]`,
 //! with combinatoric API you use [`construct!`](crate::construct!) macro.
 //!
 //! All fields in a struct needs to be successfully parsed in order for the parser to succeed
@@ -117,8 +118,9 @@
 //! ## Testing your parsers and running them
 //! - [`OptionParser::run_with`] runs the parser on the arguments passed on the command line, then
 //!   your program with the parsed value, and gives you the exit code to return from `main`
-//! - [`OptionParser::run`] only runs the parser. After printing a help message or an error it
-//!   returns [`RunFailure`], which knows the exit code
+//! - [`OptionParser::run`] returns the parsed value or a [`RunFailure`] with the parse outcome and
+//!   the result of writing the message. [`RunFailure::exit_code`] reports failure for a parse error
+//!   or a failed write, including a failed attempt to print help.
 //! - [`check_invariants`](OptionParser::check_invariants) checks for a few invariants in the parser
 //!   `bpaf` relies on
 //! - [`run_inner`](OptionParser::run_inner) runs the parser with custom [`Args`] you can create
@@ -130,27 +132,23 @@
 //!
 //! ## Cargo features
 //!
-//!  - `derive`: adds a dependency on `bpaf_derive` crate and reexport `Bpaf` derive macro. You need
-//!    to enable it to use derive API. Disabled by default.
+//! The following features are opt-in.
 //!
-//!  - `batteries`: helpers implemented with public `bpaf` API. Disabled by default.
+//! - `derive` selects the matching `bpaf_derive` and reexports the `Bpaf` macro.
+//! - `batteries` provides helpers built with the public parser API.
+//! - `autocomplete` enables shell completion for names and values.
+//! - `docgen` generates documentation from help. See [`OptionParser::render_markdown`] and [`doc`].
+//! - `extradocs` adds the tutorials, guides, and examples to local Rustdoc.
+//! - `bright-color` and `dull-color` add optional dependencies for terminal styling. If both are
+//!   enabled, `dull-color` takes precedence.
 //!
-//!  - `autocomplete`: enables support for shell autocompletion. Disabled by default.
+//! To let users choose a palette at build time, forward these features in your application.
 //!
-//!
-//! - `bright-color`, `dull-color`: use more colors when printing `--help` and such. Enabling either
-//!   color feature adds some extra dependencies and might raise MRSV. If you are planning to use
-//!   this feature in a published app - it’s best to expose them as feature flags:
-//!
-//!    ```toml
-//!    [features]
-//!    bright-color = ["bpaf/bright-color"]
-//!    dull-color = ["bpaf/dull-color"]
-//!    ```
-//!    Disabled by default.
-//!
-//!  - `docgen`: generate documentation from help declaration, see [`OptionParser::render_markdown`]
-//!    and [`doc`]. Disabled by default.
+//! ```toml
+//! [features]
+//! bright-color = ["bpaf/bright-color"]
+//! dull-color = ["bpaf/dull-color"]
+//! ```
 
 /// Compose several parsers to produce a single result
 ///

@@ -1,6 +1,5 @@
 //! Help message generation.
 
-use std::env;
 use std::mem;
 
 use super::buffer::Block;
@@ -173,6 +172,17 @@ impl<'a> HelpItem<'a> {
     }
   }
 
+  /// Adjacent headings nest independently of the surrounding help group.
+  const fn next_depth(&self, depth: usize) -> usize {
+    if matches!(*self, Self::AdjacentStart { .. }) {
+      depth.saturating_add(1)
+    } else if matches!(*self, Self::AdjacentStop { .. }) {
+      depth.saturating_sub(1)
+    } else {
+      depth
+    }
+  }
+
   /// Section of the help message this belongs to
   const fn ty(&self) -> HiTy {
     match *self {
@@ -233,64 +243,33 @@ pub(super) enum HiTy {
   Positional,
 }
 
-/// Block of items that goes to the same section
-#[derive(Copy, Clone, Debug)]
-enum ItemBlock {
-  /// Not in a block
-  No,
-  /// Inside of a group
-  Decor(HiTy),
-  /// Inside of adjacent items
-  Anywhere(HiTy),
-}
-
 impl<'a> HelpItems<'a> {
-  /// Items that belong to a section. A block goes to the section of its first item as a whole.
+  /// The heading already shows the full syntax. Keep only explanatory rows beneath it,
+  /// including when the block belongs to a group with its own title.
+  fn retain_details(&mut self) {
+    let mut depth = 0_usize;
+    self.items.retain(|element| {
+      let previous = depth;
+      depth = element.next_depth(depth);
+      previous != depth || depth == 0 || element.has_help()
+    });
+  }
+
+  /// After titled groups have been taken out, an adjacent block belongs to the
+  /// section of its first item, including any nested blocks.
   fn items_of_ty(&self, target: HiTy) -> Vec<HelpItem<'a>> {
-    let mut block = ItemBlock::No;
-    let belongs = |primitive: &HelpItem<'a>| {
-      match *primitive {
-        HelpItem::AdjacentStart {
-          ty, ..
-        } => block = ItemBlock::Anywhere(ty),
-        HelpItem::GroupStart {
-          ty, ..
-        } => block = ItemBlock::Decor(ty),
-        HelpItem::GroupEnd {
-          ..
-        }
-        | HelpItem::AdjacentStop {
-          ..
-        } => block = ItemBlock::No,
-        HelpItem::DecorSuffix {
-          ..
-        }
-        | HelpItem::Any {
-          ..
-        }
-        | HelpItem::Command {
-          ..
-        }
-        | HelpItem::Positional {
-          ..
-        }
-        | HelpItem::Flag {
-          ..
-        }
-        | HelpItem::Argument {
-          ..
-        } => {
-          return match block {
-            ItemBlock::No => primitive.ty() == target,
-            ItemBlock::Decor(ty) => ty == target,
-            ItemBlock::Anywhere(ty) => ty == target && primitive.has_help(),
-          };
-        }
+    let mut section = target;
+    let mut depth = 0_usize;
+    let mut items = Vec::new();
+    for &element in &self.items {
+      if depth == 0 {
+        section = element.ty();
       }
-      primitive.ty() == target
-    };
-    let mut items = self.items.clone();
-    items.retain(belongs);
+      if section == target {
+        items.push(element);
+      }
+      depth = element.next_depth(depth);
+    }
     items
   }
 
@@ -459,22 +438,10 @@ impl<'a> From<&'a Item> for HelpItem<'a> {
   }
 }
 
-/// Text in double quotes with special characters escaped
-#[allow(
-  clippy::single_call_fn,
-  reason = "environment variables and test completions are quoted the same way, the second use needs the `autocomplete` feature"
-)]
-pub(super) fn quoted(text: &str) -> String {
-  let escaped = text.split('\'').map(|part| part.escape_debug().to_string()).collect::<Vec<_>>();
-  format!("\"{}\"", escaped.join("'"))
-}
-
-/// Writer for elements of a help message
+/// Render descriptions and syntax after grouping and deduplicating help items.
 struct HelpWriter<'a> {
-  /// Resulting document
-  doc:         &'a mut Doc,
-  /// Show current values of environment variables
-  include_env: bool,
+  /// Destination for the current section.
+  doc: &'a mut Doc,
 }
 
 impl HelpWriter<'_> {
@@ -486,24 +453,20 @@ impl HelpWriter<'_> {
     }
   }
 
-  /// Write information about an environment variable, `state` describes its current value
-  fn environment(&mut self, name: &str, state: &str, has_help: bool) {
+  /// Name the variable without reading its value or disclosing whether it is set.
+  fn environment(&mut self, name: &str, has_help: bool) {
     if has_help {
       self.doc.block(Block::ItemTerm, |_term| {});
     }
-    let include_env = self.include_env;
     self.doc.block(Block::ItemBody, |body| {
-      if include_env {
-        body.text(&format!("[env:{name}{state}]"));
-      } else {
-        body.text("Uses environment variable ");
-        body.literal(name);
-      }
+      body.text("[env: ");
+      body.text(name);
+      body.text("]");
     });
   }
 
   /// Write a single element
-  fn write(&mut self, element: &HelpItem<'_>) {
+  fn write_help_item(&mut self, element: &HelpItem<'_>) {
     match *element {
       // groups are written as a whole
       HelpItem::GroupStart {
@@ -543,8 +506,7 @@ impl HelpWriter<'_> {
       } => {
         self.described(help, |term| write_names(term, &name));
         if let Some(variable) = env {
-          let state = env::var_os(variable).map_or(": not set", |_current| ": set");
-          self.environment(variable, state, help.is_some());
+          self.environment(variable, help.is_some());
         }
       }
       HelpItem::Argument {
@@ -559,11 +521,7 @@ impl HelpWriter<'_> {
           term.metavar(metavar);
         });
         if let Some(variable) = env {
-          let state = env::var_os(variable).map_or_else(
-            || ": N/A".to_owned(),
-            |current| [" = ", &quoted(&current.to_string_lossy())].concat(),
-          );
-          self.environment(variable, &state, help.is_some());
+          self.environment(variable, help.is_some());
         }
       }
       HelpItem::AdjacentStart {
@@ -577,23 +535,21 @@ impl HelpWriter<'_> {
 
   /// Write a list of elements under a title
   fn section(&mut self, title: impl FnOnce(&mut Doc), elements: &[HelpItem<'_>]) {
-    let include_env = self.include_env;
     self.doc.block(Block::Paragraph, |section| {
       section.block(Block::Section2, title);
       section.block(Block::DefinitionList, |doc| {
-        let mut writer = HelpWriter {
+        HelpWriter {
           doc,
-          include_env,
-        };
-        writer.list(elements);
+        }
+        .list(elements);
       });
     });
   }
 
-  /// Write a list of elements
+  /// Write one copy of each described item and its suffixes.
   fn list(&mut self, elements: &[HelpItem<'_>]) {
     for element in without_repeats(elements) {
-      self.write(element);
+      self.write_help_item(element);
     }
   }
 }
@@ -646,11 +602,11 @@ fn write_names(doc: &mut Doc, name: &ShortLong) {
   clippy::single_call_fn,
   reason = "documentation of every command is built from the same sections as a help message once `docgen` is enabled"
 )]
-pub(super) fn write_help_items(doc: &mut Doc, mut items: HelpItems<'_>, include_env: bool) {
+pub(super) fn write_help_items(doc: &mut Doc, mut items: HelpItems<'_>) {
   let mut writer = HelpWriter {
     doc,
-    include_env,
   };
+  items.retain_details();
   while let Some(group) = items.take_group() {
     let title = group.iter().find_map(|element| {
       if let HelpItem::GroupStart {
@@ -690,7 +646,7 @@ pub(super) fn write_help_items(doc: &mut Doc, mut items: HelpItems<'_>, include_
   reason = "the order of description, usage, header, items and footer is the layout of a help message, parsing only decides when to show \
             it"
 )]
-pub(super) fn render_help(path: &[String], documentation: &Info, meta: &Meta, include_env: bool) -> Result<Doc, InvariantViolation> {
+pub(super) fn render_help(path: &[String], documentation: &Info, meta: &Meta) -> Result<Doc, InvariantViolation> {
   InvariantViolation::check(meta)?;
   let mut doc = Doc::default();
 
@@ -719,7 +675,7 @@ pub(super) fn render_help(path: &[String], documentation: &Info, meta: &Meta, in
   let mut items = HelpItems::default();
   items.append_meta(meta);
   items.append_meta(&help_meta);
-  write_help_items(&mut doc, items, include_env);
+  write_help_items(&mut doc, items);
 
   if let Some(ref footer) = documentation.footer {
     doc.block(Block::Paragraph, |block| block.doc(footer));

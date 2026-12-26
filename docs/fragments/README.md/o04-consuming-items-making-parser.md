@@ -1,23 +1,13 @@
-### Consuming items - making `Parser`
+### Choose what to parse
 
-`bpaf` allows you to describe the parsers using a mix of two APIs: combinatoric and derive.
-Both APIs can achieve the same results, you can use one that better suits your needs. You can
-find documentation with more examples following those links.
+You can mix combinators and derives in one parser. For a named option, start a [`Cx<Named>` builder](src/docs2/short_long_env.md) with `short`, `long`, or `env`. Add aliases and `help`, then choose how to consume the option. An explicit argument takes precedence over its environment variable. Help displays the first variable name without revealing its value or whether it is set.
 
-* For an argument with a name you start a [`Cx<Named>`][__link8] builder from a combination of
-  [`short`][__link9], [`long`][__link10] and [`env`][__link11]. At the same time you can attach [`help`][__link12].
-* [`switch`][__link13] - simple switch that returns `true` if it’s present on a command line
-  and `false` otherwise.
-* [`flag`][__link14] - a variant of `switch` that lets you return one of two custom values,
-  for example `Color::On` and `Color::Off`.
-* [`req_flag`][__link15] - a variant of `switch` that only succeeds when its name is
-  present on a command line
-* [`argument`][__link16] - named argument containing a value, you can further customize
-  it with [`adjacent`][__link17]
-* [`positional`][__link18] - positional argument, you can further customize it with
-  [`strict`][__link19]
-* [`OptionParser::command`][__link20] - subcommand parser.
-* [`any`][__link21] and its specialized version [`literal`][__link22] are escape hatches that can parse anything
-  not fitting into usual classification.
-* [`pure`][__link23] and [`pure_with`][__link24] - a way to generate a value that can be composed without parsing
-  it from the command line.
+| Input | Parser | Result |
+| --- | --- | --- |
+| Optional switch | [`switch`](src/docs2/switch.md) or [`flag`](src/docs2/flag.md) | A Boolean or one of two values you supply |
+| Required flag | [`req_flag`](src/docs2/req_flag.md) | Your value when the flag is present |
+| Named value | [`argument`](src/docs2/argument.md) | A typed value. Use [`adjacent`](src/docs2/adjacent_argument.md) to require a single word such as `--size=4`. |
+| Positional value | [`positional`](src/docs2/positional.md) | A typed value. Use [`strict`](src/docs2/positional_strict.md) to require it after `--`. |
+| Subcommand | [`OptionParser::command`](src/docs2/command.md) | The result of the selected command's parser |
+| Other syntax | [`any`](src/docs2/any_simple.md) or [`literal`](src/docs2/any_literal.md) | A matching value or `()` for a fixed token |
+| No input | [`pure`](src/docs2/pure.md) or [`pure_with`](src/docs2/pure_with.md) | A constant or a computed value |

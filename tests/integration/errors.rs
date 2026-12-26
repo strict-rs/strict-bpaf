@@ -43,6 +43,40 @@ fn no_argument() -> Result<(), impl Debug> {
 }
 
 #[test]
+fn empty_option_values_retain_their_spelling() -> Result<(), impl Debug> {
+  let parser = short('a').long("amount").argument::<usize>("A").to_options();
+  stderr(
+    &parser,
+    &["-a", ""],
+    "couldn't parse `-a \"\"`: cannot parse integer from empty string",
+  )?;
+  stderr(
+    &parser,
+    &["-a="],
+    "couldn't parse `-a=\"\"`: cannot parse integer from empty string",
+  )?;
+  stderr(
+    &parser,
+    &["--amount", ""],
+    "couldn't parse `--amount \"\"`: cannot parse integer from empty string",
+  )?;
+  stderr(
+    &parser,
+    &["--amount="],
+    "couldn't parse `--amount=\"\"`: cannot parse integer from empty string",
+  )
+}
+
+#[test]
+fn empty_positional_is_independent_of_a_preceding_switch() -> Result<(), impl Debug> {
+  let parser = after_switch('v', positional::<usize>("A"));
+  let message = "couldn't parse `\"\"`: cannot parse integer from empty string";
+  stderr(&parser, &[""], message)?;
+  stderr(&parser, &["-v", ""], message)?;
+  stderr(&parser, &["--", ""], message)
+}
+
+#[test]
 fn cannot_be_used_partial_arg() -> Result<(), impl Debug> {
   let item_a = short('a').req_flag(10);
   let item_b = short('b').argument::<usize>("ARG");
