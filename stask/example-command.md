@@ -13,8 +13,8 @@ Extend `[dependencies]` in the independent `stask/Cargo.toml`. Keep `publish = f
 ```toml
 [dependencies]
 bpaf = { path = "..", default-features = false }
-template-core = { version = "0.17.2", registry = "cargo-strict" }
-template-stask = { version = "0.17.2", registry = "cargo-strict" }
+template-core = { version = "0.18.0", registry = "cargo-strict" }
+template-stask = { version = "0.18.0", registry = "cargo-strict" }
 thiserror = { version = "2.1.2", registry = "cargo-strict" }
 ```
 
